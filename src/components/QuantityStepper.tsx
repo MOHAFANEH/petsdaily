@@ -1,10 +1,16 @@
 "use client";
 
-import { useState } from "react";
-
-export function QuantityStepper({ label }: { label: string }) {
-  const [quantity, setQuantity] = useState(1);
-
+export function QuantityStepper({
+  label,
+  quantity,
+  onChange,
+  min = 1,
+}: {
+  label: string;
+  quantity: number;
+  onChange: (quantity: number) => void;
+  min?: number;
+}) {
   return (
     <div>
       <span className="block font-body text-sm font-semibold text-ink">
@@ -14,7 +20,7 @@ export function QuantityStepper({ label }: { label: string }) {
         <button
           type="button"
           aria-label="Decrease quantity"
-          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+          onClick={() => onChange(Math.max(min, quantity - 1))}
           className="flex h-10 w-10 items-center justify-center rounded-full text-lg font-semibold text-pine hover:bg-pine/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
         >
           −
@@ -25,7 +31,7 @@ export function QuantityStepper({ label }: { label: string }) {
         <button
           type="button"
           aria-label="Increase quantity"
-          onClick={() => setQuantity((q) => q + 1)}
+          onClick={() => onChange(quantity + 1)}
           className="flex h-10 w-10 items-center justify-center rounded-full text-lg font-semibold text-pine hover:bg-pine/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
         >
           +

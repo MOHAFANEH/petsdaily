@@ -35,7 +35,17 @@
     "backToShop": "Back to shop",
     "quantity": "Quantity",
     "addToCart": "Add to cart",
+    "added": "Added",
     "description": "Description"
+  },
+  "cart": {
+    "title": "Your cart",
+    "empty": "Your cart is empty.",
+    "continueShopping": "Continue shopping",
+    "remove": "Remove",
+    "subtotal": "Subtotal",
+    "checkout": "Checkout",
+    "checkoutSoon": "Checkout is coming soon"
   },
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",

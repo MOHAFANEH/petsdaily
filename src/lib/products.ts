@@ -1,4 +1,7 @@
-import "server-only";
+// No "server-only" guard: this mock catalog is read from both server
+// components (listing/detail pages) and the client-side cart, which joins
+// cart line items against product data for prices/names. Swap for real
+// Supabase queries in Phase 4 without changing these call sites.
 
 export interface LocalizedText {
   en: string;

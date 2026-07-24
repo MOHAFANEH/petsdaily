@@ -82,6 +82,7 @@ export default async function HomePage({
               product={product}
               currency={dict.featured.currency}
               addToCartLabel={dict.featured.addToCart}
+              addedLabel={dict.product.added}
             />
           ))}
         </div>

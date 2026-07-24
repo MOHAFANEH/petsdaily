@@ -10,6 +10,7 @@ import "../../globals.css";
 import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { CartProvider } from "@/lib/cart";
 
 const baloo = Baloo_2({
   variable: "--font-baloo",
@@ -71,9 +72,11 @@ export default async function StorefrontLayout({
       className={`${baloo.variable} ${balooArabic.variable} ${jakarta.variable} ${plexArabic.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-cloud text-ink">
-        <SiteHeader locale={locale} dict={dict} />
-        <main className="flex-1">{children}</main>
-        <SiteFooter dict={dict} />
+        <CartProvider>
+          <SiteHeader locale={locale} dict={dict} />
+          <main className="flex-1">{children}</main>
+          <SiteFooter dict={dict} />
+        </CartProvider>
       </body>
     </html>
   );

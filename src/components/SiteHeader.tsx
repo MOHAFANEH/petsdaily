@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { CartLink } from "@/components/CartLink";
 
 export function SiteHeader({
   locale,
@@ -36,12 +37,7 @@ export function SiteHeader({
 
         <div className="flex items-center gap-3">
           <LanguageSwitcher locale={locale} />
-          <Link
-            href={`/${locale}/cart`}
-            className="rounded-full bg-marigold px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-coral-deep hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
-          >
-            {dict.nav.cart}
-          </Link>
+          <CartLink locale={locale} label={dict.nav.cart} />
         </div>
       </div>
     </header>

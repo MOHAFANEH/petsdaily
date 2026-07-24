@@ -2,17 +2,20 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { BlobCard } from "@/components/BlobCard";
+import { AddToCartButton } from "@/components/AddToCartButton";
 
 export function ProductCard({
   locale,
   product,
   currency,
   addToCartLabel,
+  addedLabel,
 }: {
   locale: Locale;
   product: Product;
   currency: string;
   addToCartLabel: string;
+  addedLabel: string;
 }) {
   return (
     <BlobCard className="flex flex-col p-4">
@@ -33,12 +36,12 @@ export function ProductCard({
           {product.price.toFixed(2)} {currency}
         </span>
       </Link>
-      <button
-        type="button"
-        className="mt-3 rounded-full bg-pine px-4 py-2 font-body text-xs font-semibold text-cloud transition-colors hover:bg-coral-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
-      >
-        {addToCartLabel}
-      </button>
+      <AddToCartButton
+        productSlug={product.slug}
+        label={addToCartLabel}
+        addedLabel={addedLabel}
+        className="mt-3"
+      />
     </BlobCard>
   );
 }

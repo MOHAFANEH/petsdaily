@@ -3,7 +3,7 @@ import Link from "next/link";
 import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getCategory, getProduct, products } from "@/lib/products";
-import { QuantityStepper } from "@/components/QuantityStepper";
+import { ProductAddToCart } from "@/components/ProductAddToCart";
 
 export function generateStaticParams() {
   return locales.flatMap((locale) =>
@@ -79,15 +79,12 @@ export default async function ProductPage({
             </p>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-end gap-4">
-            <QuantityStepper label={dict.product.quantity} />
-            <button
-              type="button"
-              className="rounded-full bg-coral-deep px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
-            >
-              {dict.product.addToCart}
-            </button>
-          </div>
+          <ProductAddToCart
+            productSlug={product.slug}
+            quantityLabel={dict.product.quantity}
+            addToCartLabel={dict.product.addToCart}
+            addedLabel={dict.product.added}
+          />
         </div>
       </div>
     </div>
