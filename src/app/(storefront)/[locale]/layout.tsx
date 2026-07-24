@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import {
+  Baloo_2,
+  Baloo_Bhaijaan_2,
+  IBM_Plex_Sans_Arabic,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
+import { notFound } from "next/navigation";
+import "../../globals.css";
+import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+
+const baloo = Baloo_2({
+  variable: "--font-baloo",
+  subsets: ["latin"],
+});
+
+const balooArabic = Baloo_Bhaijaan_2({
+  variable: "--font-baloo-arabic",
+  weight: ["400", "500", "600", "700", "800"],
+  subsets: ["arabic"],
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+});
+
+const plexArabic = IBM_Plex_Sans_Arabic({
+  variable: "--font-ibm-plex-arabic",
+  weight: ["400", "500", "600", "700"],
+  subsets: ["arabic"],
+});
+
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const dict = await getDictionary(locale);
+  return {
+    title: `PetsDaily — ${dict.hero.title}`,
+    description: dict.hero.subtitle,
+  };
+}
+
+export default async function StorefrontLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+
+  const dir = dirForLocale(locale);
+  const dict = await getDictionary(locale);
+
+  return (
+    <html
+      lang={locale}
+      dir={dir}
+      className={`${baloo.variable} ${balooArabic.variable} ${jakarta.variable} ${plexArabic.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-cloud text-ink">
+        <SiteHeader locale={locale} dict={dict} />
+        <main className="flex-1">{children}</main>
+        <SiteFooter dict={dict} />
+      </body>
+    </html>
+  );
+}

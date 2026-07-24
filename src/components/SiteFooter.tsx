@@ -1,0 +1,40 @@
+import type { Dictionary } from "@/lib/i18n";
+
+const socials = [
+  { label: "Instagram", href: "https://instagram.com/petsdaily4" },
+  { label: "Facebook", href: "https://facebook.com" },
+];
+
+export function SiteFooter({ dict }: { dict: Dictionary }) {
+  return (
+    <footer className="border-t border-pine/10 bg-pine text-cloud">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <p className="font-display text-xl font-bold">PetsDaily</p>
+        <p className="mt-2 max-w-md font-body text-sm text-cloud/80">
+          {dict.footer.about}
+        </p>
+
+        <div className="mt-6 flex items-center gap-4">
+          <span className="text-sm font-medium text-cloud/70">
+            {dict.footer.follow}
+          </span>
+          {socials.map((social) => (
+            <a
+              key={social.label}
+              href={social.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-cloud/30 px-3 py-1 text-sm transition-colors hover:bg-cloud/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
+            >
+              {social.label}
+            </a>
+          ))}
+        </div>
+
+        <p className="mt-8 text-xs text-cloud/60">
+          © {new Date().getFullYear()} PetsDaily. {dict.footer.rights}
+        </p>
+      </div>
+    </footer>
+  );
+}

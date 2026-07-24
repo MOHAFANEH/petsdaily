@@ -1,0 +1,33 @@
+{
+  "nav": {
+    "home": "Home",
+    "shop": "Shop",
+    "about": "About Us",
+    "contact": "Contact Us",
+    "account": "Account",
+    "cart": "Cart"
+  },
+  "hero": {
+    "eyebrow": "Amman's own pet corner",
+    "title": "Everything your best friend needs, delivered",
+    "subtitle": "Food, accessories, and grooming for cats and dogs — handpicked in Amman, ordered in a few taps.",
+    "cta": "Shop now"
+  },
+  "categories": {
+    "title": "Shop by category",
+    "dogFood": "Dog Food",
+    "catFood": "Cat Food",
+    "accessories": "Accessories",
+    "grooming": "Grooming"
+  },
+  "featured": {
+    "title": "Featured products",
+    "addToCart": "Add to cart",
+    "currency": "JOD"
+  },
+  "footer": {
+    "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",
+    "follow": "Follow us",
+    "rights": "All rights reserved."
+  }
+}

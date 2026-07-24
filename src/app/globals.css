@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --marigold: #f2a93b;
+  --pine: #1f4b3f;
+  --coral: #e8613c;
+  --mist: #cfe8e4;
+  --cloud: #f3f5f0;
+  --ink: #20231f;
+}
+
+@theme inline {
+  --color-marigold: var(--marigold);
+  --color-pine: var(--pine);
+  --color-coral: var(--coral);
+  --color-mist: var(--mist);
+  --color-cloud: var(--cloud);
+  --color-ink: var(--ink);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+}
+
+html {
+  --font-display: var(--font-baloo);
+  --font-body: var(--font-jakarta);
+}
+
+html[dir="rtl"] {
+  --font-display: var(--font-baloo-arabic);
+  --font-body: var(--font-ibm-plex-arabic);
+}
+
+/* Layered (not plain) so it never out-ranks Tailwind's @layer utilities classes
+   like bg-ink/text-cloud on routes that set an explicit theme on <body>. */
+@layer base {
+  body {
+    background: var(--color-cloud);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+}
+
+@layer components {
+  /* Signature element: bowl-blob card frame — one corner rounder than the rest, like a bowl seen from above */
+  .blob-card {
+    border-radius: 2.5rem 2.5rem 0.75rem 2.5rem;
+  }
+
+  html[dir="rtl"] .blob-card {
+    border-radius: 2.5rem 2.5rem 2.5rem 0.75rem;
+  }
+
+  /* Paw-print trail — used sparingly as a scroll/progress motif */
+  .paw-trail svg {
+    color: var(--color-marigold);
+  }
+}
