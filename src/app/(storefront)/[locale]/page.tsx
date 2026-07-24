@@ -32,7 +32,7 @@ export default async function HomePage({
       {/* Hero */}
       <section className="blob-card grid items-center gap-8 bg-marigold/15 p-8 sm:p-12 md:grid-cols-2">
         <div>
-          <p className="font-body text-sm font-semibold uppercase tracking-wide text-coral">
+          <p className="font-body text-sm font-semibold uppercase tracking-wide text-coral-deep">
             {dict.hero.eyebrow}
           </p>
           <h1 className="mt-3 font-display text-4xl font-bold leading-tight text-pine sm:text-5xl">
@@ -43,7 +43,7 @@ export default async function HomePage({
           </p>
           <button
             type="button"
-            className="mt-6 rounded-full bg-coral px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+            className="mt-6 rounded-full bg-coral-deep px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
           >
             {dict.hero.cta}
           </button>
@@ -95,7 +95,7 @@ export default async function HomePage({
               </div>
               <button
                 type="button"
-                className="mt-3 rounded-full bg-pine px-4 py-2 font-body text-xs font-semibold text-cloud transition-colors hover:bg-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
+                className="mt-3 rounded-full bg-pine px-4 py-2 font-body text-xs font-semibold text-cloud transition-colors hover:bg-coral-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
               >
                 {dict.featured.addToCart}
               </button>

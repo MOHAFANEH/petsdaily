@@ -20,16 +20,16 @@ export function SiteHeader({
         </Link>
 
         <nav className="hidden items-center gap-6 font-body text-sm font-medium text-ink md:flex">
-          <Link className="hover:text-coral" href={`/${locale}`}>
+          <Link className="hover:text-coral-deep" href={`/${locale}`}>
             {dict.nav.home}
           </Link>
-          <Link className="hover:text-coral" href={`/${locale}/shop`}>
+          <Link className="hover:text-coral-deep" href={`/${locale}/shop`}>
             {dict.nav.shop}
           </Link>
-          <Link className="hover:text-coral" href={`/${locale}/about`}>
+          <Link className="hover:text-coral-deep" href={`/${locale}/about`}>
             {dict.nav.about}
           </Link>
-          <Link className="hover:text-coral" href={`/${locale}/contact`}>
+          <Link className="hover:text-coral-deep" href={`/${locale}/contact`}>
             {dict.nav.contact}
           </Link>
         </nav>
@@ -38,7 +38,7 @@ export function SiteHeader({
           <LanguageSwitcher locale={locale} />
           <Link
             href={`/${locale}/cart`}
-            className="rounded-full bg-marigold px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-coral hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+            className="rounded-full bg-marigold px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-coral-deep hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
           >
             {dict.nav.cart}
           </Link>

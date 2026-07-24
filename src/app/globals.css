@@ -4,6 +4,12 @@
   --marigold: #f2a93b;
   --pine: #1f4b3f;
   --coral: #e8613c;
+  /* Same hue as coral, darkened for text/button use — bare coral only measures
+     ~3.1:1 for text on light backgrounds and ~3.4:1 for white text on a coral
+     fill, both under the WCAG AA 4.5:1 text floor. Use coral-deep wherever
+     coral carries text (as a text color, or as a fill under white/cloud text);
+     keep bare coral for large decorative fills, borders, and focus rings. */
+  --coral-deep: #b8441e;
   --mist: #cfe8e4;
   --cloud: #f3f5f0;
   --ink: #20231f;
@@ -13,6 +19,7 @@
   --color-marigold: var(--marigold);
   --color-pine: var(--pine);
   --color-coral: var(--coral);
+  --color-coral-deep: var(--coral-deep);
   --color-mist: var(--mist);
   --color-cloud: var(--cloud);
   --color-ink: var(--ink);
