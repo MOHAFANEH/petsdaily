@@ -21,8 +21,8 @@ export async function generateMetadata({
   const product = getProduct(slug);
   if (!product) return {};
   return {
-    title: `${product.name} — PetsDaily`,
-    description: product.description,
+    title: `${product.name[locale]} — PetsDaily`,
+    description: product.description[locale],
   };
 }
 
@@ -64,7 +64,7 @@ export default async function ProductPage({
             </p>
           )}
           <h1 className="mt-2 font-display text-3xl font-bold text-pine sm:text-4xl">
-            {product.name}
+            {product.name[locale]}
           </h1>
           <p className="mt-3 font-display text-2xl font-bold text-ink">
             {product.price.toFixed(2)} {dict.featured.currency}
@@ -75,7 +75,7 @@ export default async function ProductPage({
               {dict.product.description}
             </h2>
             <p className="mt-2 font-body text-base text-ink/80">
-              {product.description}
+              {product.description[locale]}
             </p>
           </div>
 

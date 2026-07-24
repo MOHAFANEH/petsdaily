@@ -27,7 +27,7 @@ export function ProductCard({
           🐾
         </div>
         <p className="mt-3 flex-1 font-body text-sm font-medium text-ink">
-          {product.name}
+          {product.name[locale]}
         </p>
         <span className="mt-3 font-display font-bold text-pine">
           {product.price.toFixed(2)} {currency}
