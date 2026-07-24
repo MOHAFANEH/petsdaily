@@ -25,6 +25,18 @@
     "addToCart": "Add to cart",
     "currency": "JOD"
   },
+  "shop": {
+    "title": "Shop all products",
+    "subtitle": "Everything for cats and dogs, in one place.",
+    "allCategories": "All products",
+    "empty": "No products in this category yet."
+  },
+  "product": {
+    "backToShop": "Back to shop",
+    "quantity": "Quantity",
+    "addToCart": "Add to cart",
+    "description": "Description"
+  },
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",
     "follow": "Follow us",

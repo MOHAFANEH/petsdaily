@@ -1,21 +1,10 @@
+import Link from "next/link";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { BlobCard } from "@/components/BlobCard";
 import { PawTrail } from "@/components/PawTrail";
-
-const categories = [
-  { key: "dogFood" as const, emoji: "🦴" },
-  { key: "catFood" as const, emoji: "🐟" },
-  { key: "accessories" as const, emoji: "🦮" },
-  { key: "grooming" as const, emoji: "🛁" },
-];
-
-const featuredProducts = [
-  { id: 1, name: "Salmon & Rice Dog Kibble 12kg", price: 28.5 },
-  { id: 2, name: "Grain-Free Cat Pouches (12-pack)", price: 14.0 },
-  { id: 3, name: "Reflective Walking Leash", price: 9.5 },
-  { id: 4, name: "Oatmeal Grooming Shampoo", price: 7.25 },
-];
+import { ProductCard } from "@/components/ProductCard";
+import { categories, products } from "@/lib/products";
 
 export default async function HomePage({
   params,
@@ -26,6 +15,7 @@ export default async function HomePage({
   if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
+  const featuredProducts = products.slice(0, 4);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
@@ -41,14 +31,17 @@ export default async function HomePage({
           <p className="mt-4 max-w-md font-body text-base text-ink/80">
             {dict.hero.subtitle}
           </p>
-          <button
-            type="button"
-            className="mt-6 rounded-full bg-coral-deep px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+          <Link
+            href={`/${locale}/shop`}
+            className="mt-6 inline-block rounded-full bg-coral-deep px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
           >
             {dict.hero.cta}
-          </button>
+          </Link>
         </div>
-        <div className="blob-card flex h-48 items-center justify-center bg-mist text-6xl sm:h-64" aria-hidden="true">
+        <div
+          className="blob-card flex h-48 items-center justify-center bg-mist text-6xl sm:h-64"
+          aria-hidden="true"
+        >
           🐾
         </div>
       </section>
@@ -64,12 +57,14 @@ export default async function HomePage({
         </h2>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {categories.map((category) => (
-            <BlobCard key={category.key} className="p-6 text-center">
-              <span className="block text-3xl">{category.emoji}</span>
-              <span className="mt-3 block font-body text-sm font-semibold text-ink">
-                {dict.categories[category.key]}
-              </span>
-            </BlobCard>
+            <Link key={category.slug} href={`/${locale}/shop/${category.slug}`}>
+              <BlobCard className="p-6 text-center transition-transform hover:scale-[1.03]">
+                <span className="block text-3xl">{category.emoji}</span>
+                <span className="mt-3 block font-body text-sm font-semibold text-ink">
+                  {dict.categories[category.dictKey]}
+                </span>
+              </BlobCard>
+            </Link>
           ))}
         </div>
       </section>
@@ -81,25 +76,13 @@ export default async function HomePage({
         </h2>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {featuredProducts.map((product) => (
-            <BlobCard key={product.id} className="flex flex-col p-4">
-              <div className="flex h-28 items-center justify-center rounded-2xl bg-mist text-3xl" aria-hidden="true">
-                🐾
-              </div>
-              <p className="mt-3 flex-1 font-body text-sm font-medium text-ink">
-                {product.name}
-              </p>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="font-display font-bold text-pine">
-                  {product.price.toFixed(2)} {dict.featured.currency}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="mt-3 rounded-full bg-pine px-4 py-2 font-body text-xs font-semibold text-cloud transition-colors hover:bg-coral-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
-              >
-                {dict.featured.addToCart}
-              </button>
-            </BlobCard>
+            <ProductCard
+              key={product.id}
+              locale={locale}
+              product={product}
+              currency={dict.featured.currency}
+              addToCartLabel={dict.featured.addToCart}
+            />
           ))}
         </div>
       </section>
