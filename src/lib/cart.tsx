@@ -6,17 +6,21 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
 import { getProduct } from "@/lib/products";
 
 // Cart line items are just { productSlug, quantity } — no name/price snapshot.
-// That's deliberate: it's the same shape a `cart_items` row would take in
-// Supabase (cart/user id, product id or slug, quantity), so Phase 3's
-// login-merge is "read this array, upsert each row for the user, clear
-// localStorage" rather than a redesign. Guest carts live in localStorage
-// under CART_STORAGE_KEY; logged-in carts will read/write Supabase instead
-// once auth lands, behind the same useCart() API so callers don't change.
+// That's deliberate: it's the same shape a Supabase `cart_items` row takes
+// (user_id, product_slug, quantity), so a guest cart merges into the
+// server-backed one with no redesign. Guests are localStorage-backed;
+// logged-in users read/write cart_items directly (RLS: auth.uid() = user_id
+// — see supabase/schema.sql). On sign-in, whatever was in localStorage is
+// merged (quantities added, not overwritten) into the user's Supabase cart
+// and localStorage is cleared.
 export interface CartLine {
   productSlug: string;
   quantity: number;
@@ -40,6 +44,47 @@ function readStoredCart(): CartLine[] {
   }
 }
 
+async function fetchServerCart(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<CartLine[]> {
+  const { data, error } = await supabase
+    .from("cart_items")
+    .select("product_slug, quantity")
+    .eq("user_id", userId);
+
+  if (error || !data) return [];
+  return data.map((row) => ({ productSlug: row.product_slug, quantity: row.quantity }));
+}
+
+async function mergeGuestCartIntoServer(
+  supabase: SupabaseClient,
+  userId: string,
+  guestLines: CartLine[]
+): Promise<CartLine[]> {
+  const existing = await fetchServerCart(supabase, userId);
+  if (guestLines.length === 0) return existing;
+
+  const merged = new Map<string, number>();
+  existing.forEach((line) => merged.set(line.productSlug, line.quantity));
+  guestLines.forEach((line) =>
+    merged.set(line.productSlug, (merged.get(line.productSlug) ?? 0) + line.quantity)
+  );
+
+  const rows = Array.from(merged.entries()).map(([productSlug, quantity]) => ({
+    user_id: userId,
+    product_slug: productSlug,
+    quantity,
+  }));
+
+  const { error } = await supabase
+    .from("cart_items")
+    .upsert(rows, { onConflict: "user_id,product_slug" });
+  if (error) console.error("Cart merge failed", error);
+
+  return rows.map((row) => ({ productSlug: row.product_slug, quantity: row.quantity }));
+}
+
 interface CartContextValue {
   lines: CartLine[];
   itemCount: number;
@@ -55,34 +100,100 @@ const CartContext = createContext<CartContextValue | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
 
-  // Load from localStorage after mount only, to avoid an SSR/client markup
-  // mismatch (the server always renders an empty cart). This is a one-time
-  // sync from an external store on mount, not a reactive cascade.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read from localStorage (an external store) on mount, required to avoid an SSR hydration mismatch
-    setLines(readStoredCart());
-    setIsHydrated(true);
-  }, []);
+  const [supabase] = useState(() => createClient());
 
+  const userIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isHydrated) return;
+    userIdRef.current = userId;
+  }, [userId]);
+
+  const linesRef = useRef<CartLine[]>([]);
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+
+  // Load the right initial cart (server-backed if already logged in, else
+  // localStorage), then merge on any sign-in that happens during this
+  // session. A page load with an existing session fires "INITIAL_SESSION",
+  // not "SIGNED_IN", so this only merges on an actual, in-session login —
+  // never re-merges an already-logged-in user's cart on every reload.
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const currentUserId = session?.user?.id ?? null;
+
+      const initialLines = currentUserId
+        ? await fetchServerCart(supabase, currentUserId)
+        : readStoredCart();
+
+      if (!active) return;
+      setUserId(currentUserId);
+      setLines(initialLines);
+      setIsHydrated(true);
+    })();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user) {
+        const newUserId = session.user.id;
+        mergeGuestCartIntoServer(supabase, newUserId, linesRef.current).then((merged) => {
+          window.localStorage.removeItem(CART_STORAGE_KEY);
+          setUserId(newUserId);
+          setLines(merged);
+        });
+      } else if (event === "SIGNED_OUT") {
+        setUserId(null);
+        setLines(readStoredCart());
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  // Guests persist to localStorage. Logged-in users' cart lives in
+  // cart_items (written directly by each mutation below), so skip this
+  // entirely once userId is set — otherwise a stale guest cart could
+  // resurface after logout.
+  useEffect(() => {
+    if (!isHydrated || userId) return;
     window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(lines));
-  }, [lines, isHydrated]);
+  }, [lines, isHydrated, userId]);
 
   const addItem = useCallback((productSlug: string, quantity = 1) => {
     setLines((current) => {
       const existing = current.find((line) => line.productSlug === productSlug);
-      if (existing) {
-        return current.map((line) =>
-          line.productSlug === productSlug
-            ? { ...line, quantity: line.quantity + quantity }
-            : line
-        );
+      const next = existing
+        ? current.map((line) =>
+            line.productSlug === productSlug
+              ? { ...line, quantity: line.quantity + quantity }
+              : line
+          )
+        : [...current, { productSlug, quantity }];
+
+      if (userIdRef.current) {
+        const newQuantity = (existing?.quantity ?? 0) + quantity;
+        supabase
+          .from("cart_items")
+          .upsert(
+            { user_id: userIdRef.current, product_slug: productSlug, quantity: newQuantity },
+            { onConflict: "user_id,product_slug" }
+          )
+          .then(({ error }) => error && console.error("Add to cart failed", error));
       }
-      return [...current, { productSlug, quantity }];
+
+      return next;
     });
-  }, []);
+  }, [supabase]);
 
   const updateQuantity = useCallback((productSlug: string, quantity: number) => {
     setLines((current) =>
@@ -92,13 +203,51 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             line.productSlug === productSlug ? { ...line, quantity } : line
           )
     );
-  }, []);
+
+    if (!userIdRef.current) return;
+    if (quantity <= 0) {
+      supabase
+        .from("cart_items")
+        .delete()
+        .eq("user_id", userIdRef.current)
+        .eq("product_slug", productSlug)
+        .then(({ error }) => error && console.error("Cart update failed", error));
+    } else {
+      supabase
+        .from("cart_items")
+        .upsert(
+          { user_id: userIdRef.current, product_slug: productSlug, quantity },
+          { onConflict: "user_id,product_slug" }
+        )
+        .then(({ error }) => error && console.error("Cart update failed", error));
+    }
+  }, [supabase]);
 
   const removeItem = useCallback((productSlug: string) => {
     setLines((current) => current.filter((line) => line.productSlug !== productSlug));
-  }, []);
 
-  const clear = useCallback(() => setLines([]), []);
+    if (userIdRef.current) {
+      supabase
+        .from("cart_items")
+        .delete()
+        .eq("user_id", userIdRef.current)
+        .eq("product_slug", productSlug)
+        .then(({ error }) => error && console.error("Remove from cart failed", error));
+    }
+  }, [supabase]);
+
+  const clear = useCallback(() => {
+    setLines([]);
+    if (userIdRef.current) {
+      supabase
+        .from("cart_items")
+        .delete()
+        .eq("user_id", userIdRef.current)
+        .then(({ error }) => error && console.error("Clear cart failed", error));
+    } else {
+      window.localStorage.removeItem(CART_STORAGE_KEY);
+    }
+  }, [supabase]);
 
   const itemCount = useMemo(
     () => lines.reduce((total, line) => total + line.quantity, 0),

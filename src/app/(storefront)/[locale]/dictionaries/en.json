@@ -51,5 +51,59 @@
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",
     "follow": "Follow us",
     "rights": "All rights reserved."
+  },
+  "auth": {
+    "logOut": "Log out",
+    "logIn": "Log in",
+    "login": {
+      "title": "Log in",
+      "email": "Email",
+      "phone": "Phone number",
+      "password": "Password",
+      "submit": "Log in",
+      "forgotPassword": "Forgot password?",
+      "noAccount": "Don't have an account?",
+      "signUpLink": "Sign up",
+      "orContinueWith": "or continue with",
+      "google": "Continue with Google",
+      "facebook": "Continue with Facebook",
+      "usePhone": "Use phone number instead",
+      "useEmail": "Use email instead",
+      "error": "Couldn't log you in. Check your details and try again."
+    },
+    "signup": {
+      "title": "Create your account",
+      "email": "Email",
+      "phone": "Phone number",
+      "password": "Password",
+      "submit": "Create account",
+      "hasAccount": "Already have an account?",
+      "loginLink": "Log in",
+      "usePhone": "Sign up with phone instead",
+      "useEmail": "Sign up with email instead",
+      "sendCode": "Send code",
+      "codeSentEmail": "We've sent a verification code to your email.",
+      "codeSentPhone": "We've sent a verification code to your phone.",
+      "codePlaceholder": "6-digit code",
+      "verify": "Verify & create account",
+      "resendCode": "Resend code",
+      "devCodeNotice": "Demo mode (no SMS provider yet) — your code is",
+      "success": "Account created — you're now logged in.",
+      "error": "Couldn't create your account. Please try again."
+    },
+    "forgotPassword": {
+      "title": "Reset your password",
+      "subtitle": "Enter your email and we'll send you a reset link.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sent": "Check your email for a password reset link.",
+      "backToLogin": "Back to log in"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "password": "New password",
+      "submit": "Update password",
+      "success": "Password updated — you're now logged in."
+    }
   }
 }

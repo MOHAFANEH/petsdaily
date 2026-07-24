@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CartLink } from "@/components/CartLink";
+import { AuthStatus } from "@/components/auth/AuthStatus";
 
 export function SiteHeader({
   locale,
@@ -37,6 +38,11 @@ export function SiteHeader({
 
         <div className="flex items-center gap-3">
           <LanguageSwitcher locale={locale} />
+          <AuthStatus
+            locale={locale}
+            logInLabel={dict.auth.logIn}
+            logOutLabel={dict.auth.logOut}
+          />
           <CartLink locale={locale} label={dict.nav.cart} />
         </div>
       </div>
