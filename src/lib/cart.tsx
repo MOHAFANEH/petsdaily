@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { getProduct } from "@/lib/products";
+import { getProduct, type Product } from "@/lib/products";
 
 // Cart line items are just { productSlug, quantity } — no name/price snapshot.
 // That's deliberate: it's the same shape a Supabase `cart_items` row takes
@@ -303,12 +303,17 @@ export interface CartLineWithProduct extends CartLine {
   lineTotal: number;
 }
 
-export function useCartLinesWithProducts(locale: "en" | "ar"): CartLineWithProduct[] {
+// `products` is fetched once server-side and passed down by the page (see
+// /cart and /checkout), not fetched here — keeps this a plain sync hook.
+export function useCartLinesWithProducts(
+  locale: "en" | "ar",
+  products: Product[]
+): CartLineWithProduct[] {
   const { lines } = useCart();
   return useMemo(
     () =>
       lines.flatMap((line) => {
-        const product = getProduct(line.productSlug);
+        const product = getProduct(products, line.productSlug);
         if (!product) return [];
         return [
           {
@@ -319,6 +324,6 @@ export function useCartLinesWithProducts(locale: "en" | "ar"): CartLineWithProdu
           },
         ];
       }),
-    [lines, locale]
+    [lines, locale, products]
   );
 }

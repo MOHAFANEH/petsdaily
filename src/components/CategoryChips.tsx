@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { categories, type CategorySlug } from "@/lib/products";
+import type { Category, CategorySlug } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
 export function CategoryChips({
   locale,
   dict,
+  categories,
   active,
 }: {
   locale: Locale;
   dict: Dictionary;
+  categories: Category[];
   active?: CategorySlug;
 }) {
   const chipClass = (isActive: boolean) =>
@@ -31,7 +33,7 @@ export function CategoryChips({
           href={`/${locale}/shop/${category.slug}`}
           className={chipClass(active === category.slug)}
         >
-          {category.emoji} {dict.categories[category.dictKey]}
+          {category.emoji} {category.name[locale]}
         </Link>
       ))}
     </div>

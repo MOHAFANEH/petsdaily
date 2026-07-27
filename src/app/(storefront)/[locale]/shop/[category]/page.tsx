@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import { getDictionary, isLocale, locales } from "@/lib/i18n";
+import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import {
-  categories,
+  getCategories,
   getCategory,
+  getProducts,
   getProductsByCategory,
   isCategorySlug,
 } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/ProductCard";
 import { CategoryChips } from "@/components/CategoryChips";
 
-export function generateStaticParams() {
-  return locales.flatMap((locale) =>
-    categories.map((category) => ({ locale, category: category.slug }))
-  );
-}
+// Categories/products are DB-backed and admin-editable now, so this route
+// is rendered dynamically (no generateStaticParams) — a category or product
+// the admin just added shows up immediately, not only after a rebuild.
 
 export async function generateMetadata({
   params,
@@ -22,11 +22,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string; category: string }>;
 }): Promise<Metadata> {
   const { locale, category: categorySlug } = await params;
-  if (!isLocale(locale) || !isCategorySlug(categorySlug)) return {};
-  const dict = await getDictionary(locale);
-  const category = getCategory(categorySlug);
+  if (!isLocale(locale)) return {};
+  const supabase = await createClient();
+  const categories = await getCategories(supabase);
+  if (!isCategorySlug(categories, categorySlug)) return {};
+  const category = getCategory(categories, categorySlug);
   if (!category) return {};
-  return { title: `${dict.categories[category.dictKey]} — PetsDaily` };
+  return { title: `${category.name[locale]} — PetsDaily` };
 }
 
 export default async function CategoryPage({
@@ -35,22 +37,29 @@ export default async function CategoryPage({
   params: Promise<{ locale: string; category: string }>;
 }) {
   const { locale, category: categorySlug } = await params;
-  if (!isLocale(locale) || !isCategorySlug(categorySlug)) notFound();
+  if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
-  const category = getCategory(categorySlug);
+  const supabase = await createClient();
+  const [categories, products] = await Promise.all([
+    getCategories(supabase),
+    getProducts(supabase),
+  ]);
+
+  if (!isCategorySlug(categories, categorySlug)) notFound();
+  const category = getCategory(categories, categorySlug);
   if (!category) notFound();
 
-  const categoryProducts = getProductsByCategory(categorySlug);
+  const categoryProducts = getProductsByCategory(products, categorySlug);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="font-display text-3xl font-bold text-pine sm:text-4xl">
-        {category.emoji} {dict.categories[category.dictKey]}
+        {category.emoji} {category.name[locale]}
       </h1>
 
       <div className="mt-8">
-        <CategoryChips locale={locale} dict={dict} active={categorySlug} />
+        <CategoryChips locale={locale} dict={dict} categories={categories} active={categorySlug} />
       </div>
 
       {categoryProducts.length > 0 ? (

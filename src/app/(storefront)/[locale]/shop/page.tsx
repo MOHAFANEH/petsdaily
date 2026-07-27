@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
-import { products } from "@/lib/products";
+import { getCategories, getProducts } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/ProductCard";
 import { CategoryChips } from "@/components/CategoryChips";
 
@@ -25,6 +26,11 @@ export default async function ShopPage({
   if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const [categories, products] = await Promise.all([
+    getCategories(supabase),
+    getProducts(supabase),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
@@ -36,7 +42,7 @@ export default async function ShopPage({
       </p>
 
       <div className="mt-8">
-        <CategoryChips locale={locale} dict={dict} />
+        <CategoryChips locale={locale} dict={dict} categories={categories} />
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

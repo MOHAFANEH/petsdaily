@@ -2,13 +2,22 @@
 
 import Link from "next/link";
 import type { Dictionary, Locale } from "@/lib/i18n";
+import type { Product } from "@/lib/products";
 import { useCart, useCartLinesWithProducts } from "@/lib/cart";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { BlobCard } from "@/components/BlobCard";
 
-export function CartView({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function CartView({
+  locale,
+  dict,
+  products,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  products: Product[];
+}) {
   const { isHydrated, updateQuantity, removeItem } = useCart();
-  const lines = useCartLinesWithProducts(locale);
+  const lines = useCartLinesWithProducts(locale, products);
   const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0);
 
   if (!isHydrated) return null;

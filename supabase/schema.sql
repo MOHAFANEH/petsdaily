@@ -137,3 +137,135 @@ create policy "Users insert their own orders"
   on public.orders
   for insert
   with check (auth.uid() = user_id);
+
+-- ============================================================
+-- Phase 5: admin panel
+-- ============================================================
+
+-- Categories & products now live here instead of a static TS file, so the
+-- admin panel's product CRUD writes to the real data source the storefront
+-- reads. Public (anon + authenticated) can SELECT — the storefront reads
+-- these directly with the regular customer client. No insert/update/delete
+-- policy is granted to anon/authenticated: all writes go through
+-- /api/admin/* routes using the service-role client, after that route
+-- verifies the caller is in admin_users. See src/lib/products.ts.
+
+create table if not exists public.categories (
+  slug text primary key,
+  name_en text not null,
+  name_ar text not null,
+  emoji text not null,
+  sort_order integer not null default 0
+);
+
+alter table public.categories enable row level security;
+
+drop policy if exists "Anyone can read categories" on public.categories;
+create policy "Anyone can read categories"
+  on public.categories
+  for select
+  using (true);
+
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  name_en text not null,
+  name_ar text not null,
+  description_en text not null,
+  description_ar text not null,
+  price numeric(10, 2) not null,
+  category_slug text not null references public.categories (slug),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.products enable row level security;
+
+drop policy if exists "Anyone can read products" on public.products;
+create policy "Anyone can read products"
+  on public.products
+  for select
+  using (true);
+
+-- Seed: the original static catalog, so this migration doesn't lose data.
+-- Safe to re-run — ON CONFLICT keeps existing rows (e.g. ones the admin
+-- panel has since edited) untouched rather than resetting them.
+insert into public.categories (slug, name_en, name_ar, emoji, sort_order) values
+  ('dog-food', 'Dog Food', 'طعام الكلاب', '🦴', 1),
+  ('cat-food', 'Cat Food', 'طعام القطط', '🐟', 2),
+  ('accessories', 'Accessories', 'إكسسوارات', '🦮', 3),
+  ('grooming', 'Grooming', 'العناية والتجميل', '🛁', 4)
+on conflict (slug) do nothing;
+
+insert into public.products (slug, name_en, name_ar, description_en, description_ar, price, category_slug) values
+  ('salmon-rice-dog-kibble-12kg', 'Salmon & Rice Dog Kibble 12kg', 'طعام كلاب بالسلمون والأرز 12 كغم', 'Grain-balanced kibble with real salmon as the first ingredient — gentle on sensitive stomachs, sized for medium and large breeds.', 'طعام جاف متوازن الحبوب مع السلمون الحقيقي كمكوّن أساسي — لطيف على المعدة الحساسة، ومناسب للسلالات المتوسطة والكبيرة.', 28.50, 'dog-food'),
+  ('puppy-starter-formula-3kg', 'Puppy Starter Formula 3kg', 'طعام تأسيسي للجراء 3 كغم', 'Extra protein and DHA to support healthy growth in puppies up to 12 months old.', 'بروتين إضافي وحمض DHA لدعم النمو الصحي للجراء حتى عمر 12 شهراً.', 14.75, 'dog-food'),
+  ('senior-dog-joint-care-10kg', 'Senior Dog Joint Care 10kg', 'طعام العناية بالمفاصل للكلاب الكبيرة بالسن 10 كغم', 'Glucosamine and chondroitin added to support joint health in dogs aged 7 and up.', 'يحتوي على الغلوكوزامين والكوندرويتين لدعم صحة المفاصل لدى الكلاب من عمر 7 سنوات فما فوق.', 24.00, 'dog-food'),
+  ('grain-free-cat-pouches-12-pack', 'Grain-Free Cat Pouches (12-pack)', 'أكياس طعام قطط خالية من الحبوب (عبوة 12)', 'Wet food pouches in gravy, made with real chicken and no grain fillers.', 'أكياس طعام رطب بصلصة، محضّرة من الدجاج الحقيقي وبدون حشوات حبوب.', 14.00, 'cat-food'),
+  ('indoor-cat-dry-food-4kg', 'Indoor Cat Dry Food 4kg', 'طعام جاف للقطط المنزلية 4 كغم', 'Formulated for indoor cats with reduced calories and added hairball control.', 'مخصص للقطط التي تعيش داخل المنزل، بسعرات حرارية أقل ومعالجة إضافية لتكتلات الشعر.', 16.50, 'cat-food'),
+  ('kitten-growth-formula-2kg', 'Kitten Growth Formula 2kg', 'طعام نمو للقطط الصغيرة 2 كغم', 'Small kibble size and extra calories to support kittens through their first year.', 'حبيبات صغيرة الحجم وسعرات حرارية إضافية لدعم نمو القطط خلال عامها الأول.', 11.25, 'cat-food'),
+  ('reflective-walking-leash', 'Reflective Walking Leash', 'طوق مشي عاكس للضوء', '6ft nylon leash with reflective stitching for safe evening walks around Amman.', 'طوق نايلون بطول 6 أقدام مع خيوط عاكسة للضوء، مناسب للمشي الآمن في أمسيات عمّان.', 9.50, 'accessories'),
+  ('adjustable-harness-medium', 'Adjustable Harness (Medium)', 'حزام صدر قابل للتعديل (مقاس متوسط)', 'No-pull chest harness with padded straps, adjustable across 4 sizes.', 'حزام صدر مانع للجذب بأشرطة مبطّنة، قابل للتعديل على 4 مقاسات.', 12.00, 'accessories'),
+  ('ceramic-food-bowl-set', 'Ceramic Food & Water Bowl Set', 'طقم أوعية سيراميك للطعام والماء', 'Dishwasher-safe ceramic bowl pair with a non-slip base.', 'زوج أوعية سيراميك قابل للغسل في غسالة الصحون، بقاعدة مانعة للانزلاق.', 8.75, 'accessories'),
+  ('oatmeal-grooming-shampoo', 'Oatmeal Grooming Shampoo', 'شامبو عناية بالشوفان', 'Soap-free oatmeal formula that soothes dry, itchy skin on cats and dogs.', 'تركيبة شوفان خالية من الصابون تهدئ الجلد الجاف والحكة لدى القطط والكلاب.', 7.25, 'grooming'),
+  ('slicker-brush-de-shedding', 'Slicker Brush — De-shedding', 'فرشاة تخليص الشعر الزائد', 'Fine wire bristles lift loose fur and undercoat without scratching skin.', 'شعيرات معدنية ناعمة تزيل الشعر المتساقط والوبر الداخلي دون خدش الجلد.', 6.50, 'grooming'),
+  ('nail-clipper-with-guard', 'Nail Clipper with Safety Guard', 'مقص أظافر بحاجز أمان', 'Stainless steel clipper with a built-in guard to avoid cutting the quick.', 'مقص من الفولاذ المقاوم للصدأ مزوّد بحاجز أمان لتفادي قص العرق الحيوي.', 5.00, 'grooming')
+on conflict (slug) do nothing;
+
+-- Site-wide editable settings (social links for now). Public read (storefront
+-- footer), writes only via /api/admin/* using the service role.
+create table if not exists public.site_settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "Anyone can read site settings" on public.site_settings;
+create policy "Anyone can read site settings"
+  on public.site_settings
+  for select
+  using (true);
+
+insert into public.site_settings (key, value) values
+  ('social_instagram_url', 'https://instagram.com/petsdaily4'),
+  ('social_facebook_url', 'https://facebook.com')
+on conflict (key) do nothing;
+
+-- Admin allowlist. A user is an admin iff their auth.users id appears here —
+-- being logged in (even via the admin panel's own separate session cookie,
+-- see src/lib/supabase/admin-client.ts) is not by itself enough. The first
+-- admin has to be added by hand once (see README); every admin after that is
+-- created through the admin panel's "add admin" form.
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_users enable row level security;
+
+-- A logged-in admin needs to check their OWN row (to gate the admin UI) —
+-- nothing more permissive than that is granted here.
+drop policy if exists "Admins can read their own admin row" on public.admin_users;
+create policy "Admins can read their own admin row"
+  on public.admin_users
+  for select
+  using (auth.uid() = user_id);
+
+-- Mock notification log — replaces real email/Slack sending for this phase.
+-- Written server-side (service role) for both new-order notifications and
+-- the re-engagement email tool; read back by the admin notifications feed.
+-- No RLS policies granted at all: only ever touched via the service role.
+create table if not exists public.admin_notifications (
+  id uuid primary key default gen_random_uuid(),
+  type text not null check (type in ('new_order', 'reengagement_email')),
+  recipient_email text,
+  subject text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_notifications enable row level security;
+-- No policies — service-role only, same pattern as phone_otp_codes.

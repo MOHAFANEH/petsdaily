@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { BlobCard } from "@/components/BlobCard";
 import { PawTrail } from "@/components/PawTrail";
 import { ProductCard } from "@/components/ProductCard";
-import { categories, products } from "@/lib/products";
+import { getCategories, getProducts } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function HomePage({
   params,
@@ -15,6 +16,11 @@ export default async function HomePage({
   if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const [categories, products] = await Promise.all([
+    getCategories(supabase),
+    getProducts(supabase),
+  ]);
   const featuredProducts = products.slice(0, 4);
 
   return (
@@ -61,7 +67,7 @@ export default async function HomePage({
               <BlobCard className="p-6 text-center transition-transform hover:scale-[1.03]">
                 <span className="block text-3xl">{category.emoji}</span>
                 <span className="mt-3 block font-body text-sm font-semibold text-ink">
-                  {dict.categories[category.dictKey]}
+                  {category.name[locale]}
                 </span>
               </BlobCard>
             </Link>

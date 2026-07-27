@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
+import { dirForLocale, getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
-import { getCategory, getProduct, products } from "@/lib/products";
+import { getCategories, getCategory, getProduct, getProducts } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 import { ProductAddToCart } from "@/components/ProductAddToCart";
 
-export function generateStaticParams() {
-  return locales.flatMap((locale) =>
-    products.map((product) => ({ locale, slug: product.slug }))
-  );
-}
+// DB-backed and admin-editable now — rendered dynamically, no
+// generateStaticParams (a product the admin just added is visible right
+// away, not only after a rebuild).
 
 export async function generateMetadata({
   params,
@@ -18,7 +17,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
-  const product = getProduct(slug);
+  const supabase = await createClient();
+  const products = await getProducts(supabase);
+  const product = getProduct(products, slug);
   if (!product) return {};
   return {
     title: `${product.name[locale]} — PetsDaily`,
@@ -34,11 +35,17 @@ export default async function ProductPage({
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
 
-  const product = getProduct(slug);
+  const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const [categories, products] = await Promise.all([
+    getCategories(supabase),
+    getProducts(supabase),
+  ]);
+
+  const product = getProduct(products, slug);
   if (!product) notFound();
 
-  const dict = await getDictionary(locale);
-  const category = getCategory(product.category);
+  const category = getCategory(categories, product.category);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
@@ -60,7 +67,7 @@ export default async function ProductPage({
         <div>
           {category && (
             <p className="font-body text-sm font-semibold uppercase tracking-wide text-coral-deep">
-              {dict.categories[category.dictKey]}
+              {category.name[locale]}
             </p>
           )}
           <h1 className="mt-2 font-display text-3xl font-bold text-pine sm:text-4xl">

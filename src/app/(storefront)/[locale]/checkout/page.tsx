@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { getProducts } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata({
   params,
@@ -23,6 +25,8 @@ export default async function CheckoutPage({
   if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const products = await getProducts(supabase);
 
-  return <CheckoutForm locale={locale} dict={dict} />;
+  return <CheckoutForm locale={locale} dict={dict} products={products} />;
 }

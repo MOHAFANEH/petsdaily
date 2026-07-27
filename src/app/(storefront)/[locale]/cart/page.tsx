@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { CartView } from "@/components/CartView";
+import { getProducts } from "@/lib/products";
+import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata({
   params,
@@ -23,6 +25,8 @@ export default async function CartPage({
   if (!isLocale(locale)) notFound();
 
   const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const products = await getProducts(supabase);
 
-  return <CartView locale={locale} dict={dict} />;
+  return <CartView locale={locale} dict={dict} products={products} />;
 }

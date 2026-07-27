@@ -7,10 +7,19 @@ import { createClient } from "@/lib/supabase/client";
 import { useCart, useCartLinesWithProducts } from "@/lib/cart";
 import { paymentProviders } from "@/lib/payments";
 import type { Dictionary, Locale } from "@/lib/i18n";
+import type { Product } from "@/lib/products";
 import { BlobCard } from "@/components/BlobCard";
 import { AuthField, AuthSubmitButton, AuthError } from "@/components/auth/AuthCard";
 
-export function CheckoutForm({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function CheckoutForm({
+  locale,
+  dict,
+  products,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  products: Product[];
+}) {
   const router = useRouter();
   const t = dict.checkout;
 
@@ -18,7 +27,7 @@ export function CheckoutForm({ locale, dict }: { locale: Locale; dict: Dictionar
     "loading"
   );
   const { clear } = useCart();
-  const lines = useCartLinesWithProducts(locale);
+  const lines = useCartLinesWithProducts(locale, products);
   const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0);
 
   const [fullName, setFullName] = useState("");

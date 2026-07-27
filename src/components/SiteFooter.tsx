@@ -1,11 +1,12 @@
 import type { Dictionary } from "@/lib/i18n";
+import type { SiteSettings } from "@/lib/site-settings";
 
-const socials = [
-  { label: "Instagram", href: "https://instagram.com/petsdaily4" },
-  { label: "Facebook", href: "https://facebook.com" },
-];
+export function SiteFooter({ dict, settings }: { dict: Dictionary; settings: SiteSettings }) {
+  const socials = [
+    { label: "Instagram", href: settings.socialInstagramUrl },
+    { label: "Facebook", href: settings.socialFacebookUrl },
+  ];
 
-export function SiteFooter({ dict }: { dict: Dictionary }) {
   return (
     <footer className="border-t border-pine/10 bg-pine text-cloud">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">

@@ -19,6 +19,32 @@ function preferredLocale(request: NextRequest) {
   return defaultLocale;
 }
 
+function refreshSession(request: NextRequest, cookieName: string) {
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: { name: cookieName },
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
+      },
+    }
+  );
+
+  return { supabase, getResponse: () => response };
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -37,36 +63,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(`/${locale}${suffix}`, request.url));
   }
 
-  // Refresh the customer Supabase session (if any) and propagate any
-  // updated cookies. Skipped for /admin: that surface gets its own
-  // Supabase client + cookie namespace in Phase 5 and must never read or
-  // refresh the customer session here.
-  let response = NextResponse.next({ request });
-  if (isAdmin) return response;
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookieOptions: { name: "sb-petsdaily-customer" },
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+  // Admin gets its own session refresh, using the "sb-petsdaily-admin"
+  // cookie namespace — entirely separate from the customer session below,
+  // so a customer login can never satisfy an admin check or vice versa.
+  const cookieName = isAdmin ? "sb-petsdaily-admin" : "sb-petsdaily-customer";
+  const { supabase, getResponse } = refreshSession(request, cookieName);
 
   await supabase.auth.getClaims();
 
-  return response;
+  return getResponse();
 }
 
 export const config = {

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getProduct } from "@/lib/products";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getProduct, getProducts } from "@/lib/products";
 import { getPaymentProvider, isPaymentProviderId } from "@/lib/payments";
 
 interface CheckoutBody {
@@ -48,8 +49,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cart is empty." }, { status: 400 });
   }
 
+  const catalog = await getProducts(supabase);
   const items = cartRows.flatMap((row) => {
-    const product = getProduct(row.product_slug);
+    const product = getProduct(catalog, row.product_slug);
     if (!product) return [];
     return [
       {
@@ -110,6 +112,22 @@ export async function POST(request: NextRequest) {
 
   // Order is recorded — clear the cart it was placed from.
   await supabase.from("cart_items").delete().eq("user_id", user.id);
+
+  // Mock new-order notification (no Slack/real email this phase — just a
+  // row the admin notifications feed reads back). Best-effort: a failure
+  // here must never fail the checkout that already succeeded.
+  try {
+    const admin = createAdminClient();
+    const itemSummary = items.map((item) => `${item.name.en} ×${item.quantity}`).join(", ");
+    await admin.from("admin_notifications").insert({
+      type: "new_order",
+      recipient_email: null,
+      subject: `New order from ${delivery.fullName}`,
+      body: `Order ${order.id} — ${itemSummary}. Total ${subtotal.toFixed(2)} JOD via ${paymentMethod}. Deliver to: ${delivery.address}, ${delivery.city} (${delivery.phone}).`,
+    });
+  } catch (error) {
+    console.error("Failed to log new-order admin notification", error);
+  }
 
   return NextResponse.json({ orderId: order.id });
 }

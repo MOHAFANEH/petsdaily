@@ -11,6 +11,8 @@ import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CartProvider } from "@/lib/cart";
+import { createClient } from "@/lib/supabase/server";
+import { getSiteSettings } from "@/lib/site-settings";
 
 const baloo = Baloo_2({
   variable: "--font-baloo",
@@ -64,6 +66,8 @@ export default async function StorefrontLayout({
 
   const dir = dirForLocale(locale);
   const dict = await getDictionary(locale);
+  const supabase = await createClient();
+  const settings = await getSiteSettings(supabase);
 
   return (
     <html
@@ -75,7 +79,7 @@ export default async function StorefrontLayout({
         <CartProvider>
           <SiteHeader locale={locale} dict={dict} />
           <main className="flex-1">{children}</main>
-          <SiteFooter dict={dict} />
+          <SiteFooter dict={dict} settings={settings} />
         </CartProvider>
       </body>
     </html>
