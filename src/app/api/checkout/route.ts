@@ -1,0 +1,112 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { getProduct } from "@/lib/products";
+import { getPaymentProvider, isPaymentProviderId } from "@/lib/payments";
+
+interface CheckoutBody {
+  paymentMethod: string;
+  simulateFailure?: boolean;
+  delivery: {
+    fullName: string;
+    phone: string;
+    address: string;
+    city: string;
+  };
+}
+
+export async function POST(request: NextRequest) {
+  const body = (await request.json()) as CheckoutBody;
+  const { paymentMethod, simulateFailure, delivery } = body;
+
+  if (!delivery?.fullName || !delivery?.phone || !delivery?.address || !delivery?.city) {
+    return NextResponse.json({ error: "Missing delivery details." }, { status: 400 });
+  }
+  if (!isPaymentProviderId(paymentMethod)) {
+    return NextResponse.json({ error: "Unknown payment method." }, { status: 400 });
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Not logged in." }, { status: 401 });
+  }
+
+  // Recompute the order from the user's server-side cart — never trust a
+  // client-submitted total.
+  const { data: cartRows, error: cartError } = await supabase
+    .from("cart_items")
+    .select("product_slug, quantity")
+    .eq("user_id", user.id);
+
+  if (cartError) {
+    return NextResponse.json({ error: cartError.message }, { status: 500 });
+  }
+  if (!cartRows || cartRows.length === 0) {
+    return NextResponse.json({ error: "Cart is empty." }, { status: 400 });
+  }
+
+  const items = cartRows.flatMap((row) => {
+    const product = getProduct(row.product_slug);
+    if (!product) return [];
+    return [
+      {
+        productSlug: row.product_slug,
+        name: product.name.en,
+        price: product.price,
+        quantity: row.quantity,
+      },
+    ];
+  });
+
+  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
+
+  const provider = getPaymentProvider(paymentMethod);
+  if (!provider) {
+    return NextResponse.json({ error: "Unknown payment method." }, { status: 400 });
+  }
+
+  const orderRef = crypto.randomUUID();
+  const paymentResult = await provider.pay({
+    amount: subtotal,
+    currency: "JOD",
+    orderRef,
+    simulateFailure,
+  });
+
+  if (!paymentResult.success) {
+    return NextResponse.json(
+      { error: paymentResult.error ?? "Payment failed." },
+      { status: 402 }
+    );
+  }
+
+  const { data: order, error: insertError } = await supabase
+    .from("orders")
+    .insert({
+      user_id: user.id,
+      items,
+      subtotal,
+      currency: "JOD",
+      payment_method: paymentMethod,
+      payment_ref: paymentResult.providerRef,
+      status: "paid",
+      delivery_name: delivery.fullName,
+      delivery_phone: delivery.phone,
+      delivery_address: delivery.address,
+      delivery_city: delivery.city,
+    })
+    .select("id")
+    .single();
+
+  if (insertError) {
+    return NextResponse.json({ error: insertError.message }, { status: 500 });
+  }
+
+  // Order is recorded — clear the cart it was placed from.
+  await supabase.from("cart_items").delete().eq("user_id", user.id);
+
+  return NextResponse.json({ orderId: order.id });
+}

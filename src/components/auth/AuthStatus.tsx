@@ -6,12 +6,20 @@ import { createClient } from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n";
 import type { User } from "@supabase/supabase-js";
 
-// A phone-only user has email === "" (empty string, not null), so `email ??
-// phone` would keep the empty string and read as "logged out". Coalesce on
-// truthiness instead of nullishness.
+// Prefer an OAuth/profile display name (e.g. the mock Facebook user's
+// full_name) when present, then fall back to email, then phone. Coalesce on
+// truthiness, NOT `??`: a phone-only user has email === "" (empty string, not
+// null), which `??` would keep and misread as "logged out".
 function displayName(user: User | undefined | null): string | null {
   if (!user) return null;
-  return user.email || user.phone || null;
+  const meta = user.user_metadata ?? {};
+  const metaName =
+    typeof meta.full_name === "string"
+      ? meta.full_name
+      : typeof meta.name === "string"
+        ? meta.name
+        : "";
+  return metaName || user.email || user.phone || null;
 }
 
 export function AuthStatus({

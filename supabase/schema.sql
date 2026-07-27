@@ -95,3 +95,45 @@ $$;
 
 grant execute on function public.request_phone_otp(text, text) to anon, authenticated;
 grant execute on function public.verify_phone_otp(text, text) to anon, authenticated;
+
+-- ============================================================
+-- Orders (Phase 4 checkout)
+-- Written server-side by /api/checkout after a payment adapter (currently
+-- all three — PayPal, MadfoatCom, MEPS — are mocks behind the shared
+-- PaymentProvider interface, see src/lib/payments/) reports success. `items`
+-- is a snapshot at order time (name/price/qty) so later catalog edits never
+-- change a past order's record.
+-- ============================================================
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  items jsonb not null,
+  subtotal numeric(10, 2) not null,
+  currency text not null default 'JOD',
+  payment_method text not null,
+  payment_ref text,
+  status text not null default 'paid',
+  delivery_name text not null,
+  delivery_phone text not null,
+  delivery_address text not null,
+  delivery_city text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.orders enable row level security;
+
+drop policy if exists "Users read their own orders" on public.orders;
+create policy "Users read their own orders"
+  on public.orders
+  for select
+  using (auth.uid() = user_id);
+
+-- Inserts happen via /api/checkout using the user's own session (RLS-scoped,
+-- not the service role), so an insert policy is needed too. No update/delete
+-- for customers — an order record is immutable once placed.
+drop policy if exists "Users insert their own orders" on public.orders;
+create policy "Users insert their own orders"
+  on public.orders
+  for insert
+  with check (auth.uid() = user_id);

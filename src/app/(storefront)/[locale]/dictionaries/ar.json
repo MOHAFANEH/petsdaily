@@ -44,8 +44,39 @@
     "continueShopping": "متابعة التسوّق",
     "remove": "إزالة",
     "subtotal": "المجموع",
-    "checkout": "إتمام الشراء",
-    "checkoutSoon": "إتمام الشراء متوفر قريباً"
+    "checkout": "إتمام الشراء"
+  },
+  "checkout": {
+    "title": "إتمام الشراء",
+    "loginRequired": "الرجاء تسجيل الدخول لإتمام الشراء.",
+    "logInLink": "تسجيل الدخول",
+    "deliveryDetails": "تفاصيل التوصيل",
+    "fullName": "الاسم الكامل",
+    "phone": "رقم الهاتف",
+    "address": "عنوان الشارع",
+    "city": "المدينة",
+    "orderSummary": "ملخص الطلب",
+    "paymentMethod": "طريقة الدفع",
+    "demoBadge": "تجريبي",
+    "methods": {
+      "paypal": "PayPal",
+      "madfoatcom": "MadfoatCom",
+      "meps": "MEPS eCom"
+    },
+    "simulateFailure": "محاكاة رفض الدفع (للاختبار)",
+    "placeOrder": "إتمام الطلب",
+    "placingOrder": "جارٍ إتمام الطلب…",
+    "error": "فشلت عملية الدفع. حاول مرة أخرى.",
+    "emptyCart": "سلتك فارغة — أضف شيئاً قبل إتمام الشراء."
+  },
+  "confirmation": {
+    "title": "تم تأكيد الطلب!",
+    "subtitle": "شكراً لك — تم تقديم طلبك بنجاح.",
+    "orderNumber": "رقم الطلب",
+    "paidWith": "الدفع عبر",
+    "total": "المجموع",
+    "continueShopping": "متابعة التسوّق",
+    "notFound": "لم نتمكن من العثور على هذا الطلب."
   },
   "footer": {
     "about": "PetsDaily هو متجر عمّان المفضل لطعام الحيوانات الأليفة والإكسسوارات والعناية — أصبح الآن أونلاين.",
@@ -66,7 +97,7 @@
       "signUpLink": "إنشاء حساب",
       "orContinueWith": "أو تابع باستخدام",
       "google": "المتابعة باستخدام Google",
-      "facebook": "المتابعة باستخدام Facebook",
+      "facebook": "المتابعة باستخدام Facebook (تجريبي)",
       "usePhone": "استخدم رقم الهاتف بدلاً من ذلك",
       "useEmail": "استخدم البريد الإلكتروني بدلاً من ذلك",
       "error": "تعذّر تسجيل الدخول. تحقق من بياناتك وحاول مرة أخرى."

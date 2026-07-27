@@ -87,15 +87,12 @@ export function CartView({ locale, dict }: { locale: Locale; dict: Dictionary })
         </span>
       </div>
 
-      <button
-        type="button"
-        disabled
-        title={dict.cart.checkoutSoon}
-        aria-disabled="true"
-        className="mt-6 w-full cursor-not-allowed rounded-full bg-pine/40 px-6 py-3 font-body text-sm font-semibold text-cloud"
+      <Link
+        href={`/${locale}/checkout`}
+        className="mt-6 block w-full rounded-full bg-coral-deep px-6 py-3 text-center font-body text-sm font-semibold text-white transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
       >
-        {dict.cart.checkout} — {dict.cart.checkoutSoon}
-      </button>
+        {dict.cart.checkout}
+      </Link>
     </div>
   );
 }

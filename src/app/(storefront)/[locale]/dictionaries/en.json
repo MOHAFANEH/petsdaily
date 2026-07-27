@@ -44,8 +44,39 @@
     "continueShopping": "Continue shopping",
     "remove": "Remove",
     "subtotal": "Subtotal",
-    "checkout": "Checkout",
-    "checkoutSoon": "Checkout is coming soon"
+    "checkout": "Checkout"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "loginRequired": "Please log in to check out.",
+    "logInLink": "Log in",
+    "deliveryDetails": "Delivery details",
+    "fullName": "Full name",
+    "phone": "Phone number",
+    "address": "Street address",
+    "city": "City",
+    "orderSummary": "Order summary",
+    "paymentMethod": "Payment method",
+    "demoBadge": "demo",
+    "methods": {
+      "paypal": "PayPal",
+      "madfoatcom": "MadfoatCom",
+      "meps": "MEPS eCom"
+    },
+    "simulateFailure": "Simulate a declined payment (for testing)",
+    "placeOrder": "Place order",
+    "placingOrder": "Placing order…",
+    "error": "Payment failed. Please try again.",
+    "emptyCart": "Your cart is empty — add something before checking out."
+  },
+  "confirmation": {
+    "title": "Order confirmed!",
+    "subtitle": "Thank you — your order has been placed.",
+    "orderNumber": "Order number",
+    "paidWith": "Paid with",
+    "total": "Total",
+    "continueShopping": "Continue shopping",
+    "notFound": "We couldn't find that order."
   },
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",
@@ -66,7 +97,7 @@
       "signUpLink": "Sign up",
       "orContinueWith": "or continue with",
       "google": "Continue with Google",
-      "facebook": "Continue with Facebook",
+      "facebook": "Continue with Facebook (demo)",
       "usePhone": "Use phone number instead",
       "useEmail": "Use email instead",
       "error": "Couldn't log you in. Check your details and try again."

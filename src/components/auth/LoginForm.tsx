@@ -83,7 +83,7 @@ export function LoginForm({ locale, dict }: { locale: Locale; dict: Dictionary }
 
       <div className="border-t border-pine/10 pt-4">
         <p className="mb-3 font-body text-sm text-ink/60">{t.orContinueWith}</p>
-        <OAuthButtons googleLabel={t.google} facebookLabel={t.facebook} />
+        <OAuthButtons locale={locale} googleLabel={t.google} facebookLabel={t.facebook} />
       </div>
 
       <p className="font-body text-sm text-ink/70">
