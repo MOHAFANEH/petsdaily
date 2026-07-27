@@ -80,7 +80,14 @@ async function mergeGuestCartIntoServer(
   const { error } = await supabase
     .from("cart_items")
     .upsert(rows, { onConflict: "user_id,product_slug" });
-  if (error) console.error("Cart merge failed", error);
+
+  if (error) {
+    console.error("Cart merge failed", error);
+    // Nothing was actually written — return the last known-good server
+    // state, not the (possibly invalid) computed merge. Applying the failed
+    // value to local state would desync the client from the database.
+    return existing;
+  }
 
   return rows.map((row) => ({ productSlug: row.product_slug, quantity: row.quantity }));
 }
@@ -114,6 +121,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     linesRef.current = lines;
   }, [lines]);
 
+  // Tracks which user we've already run the guest-cart merge for, set
+  // synchronously (not via effect) so a same-tick repeat SIGNED_IN event
+  // can't slip through before React re-renders. See the SIGNED_IN handler.
+  const mergedUserIdRef = useRef<string | null>(null);
+
   // Load the right initial cart (server-backed if already logged in, else
   // localStorage), then merge on any sign-in that happens during this
   // session. A page load with an existing session fires "INITIAL_SESSION",
@@ -127,6 +139,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         data: { session },
       } = await supabase.auth.getSession();
       const currentUserId = session?.user?.id ?? null;
+      mergedUserIdRef.current = currentUserId;
 
       const initialLines = currentUserId
         ? await fetchServerCart(supabase, currentUserId)
@@ -143,12 +156,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
         const newUserId = session.user.id;
-        mergeGuestCartIntoServer(supabase, newUserId, linesRef.current).then((merged) => {
+        // Guard against merging more than once for the same user. Without
+        // this, a SIGNED_IN event that fires again for an already-merged
+        // session (observed in practice — Supabase's cross-tab session sync
+        // can redeliver it) would re-add the user's own already-merged
+        // server quantities as if they were a fresh guest cart, compounding
+        // without bound on every repeat firing.
+        if (mergedUserIdRef.current === newUserId) return;
+        mergedUserIdRef.current = newUserId;
+
+        // Only treat the in-memory lines as a "guest cart" to merge if we
+        // weren't already signed in as this same user — otherwise (e.g. a
+        // redundant SIGNED_IN firing after the merge already ran) `lines`
+        // is server-derived, not a guest cart, and must not be re-merged.
+        const guestSnapshot = userIdRef.current === newUserId ? [] : linesRef.current;
+
+        mergeGuestCartIntoServer(supabase, newUserId, guestSnapshot).then((merged) => {
           window.localStorage.removeItem(CART_STORAGE_KEY);
           setUserId(newUserId);
           setLines(merged);
         });
       } else if (event === "SIGNED_OUT") {
+        mergedUserIdRef.current = null;
         setUserId(null);
         setLines(readStoredCart());
       }

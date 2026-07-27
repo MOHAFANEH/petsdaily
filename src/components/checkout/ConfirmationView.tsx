@@ -9,7 +9,12 @@ import { BlobCard } from "@/components/BlobCard";
 
 interface OrderRow {
   id: string;
-  items: { name: string; price: number; quantity: number }[];
+  items: {
+    name: { en: string; ar: string };
+    price: number;
+    quantity: number;
+    productSlug: string;
+  }[];
   subtotal: number;
   currency: string;
   payment_method: string;
@@ -65,12 +70,12 @@ export function ConfirmationView({ locale, dict }: { locale: Locale; dict: Dicti
 
         <div className="mt-4 flex flex-col gap-2 border-t border-pine/10 pt-4">
           {order.items.map((item) => (
-            <div key={item.name} className="flex justify-between font-body text-sm">
+            <div key={item.productSlug} className="flex justify-between font-body text-sm">
               <span className="text-ink">
-                {item.name} × {item.quantity}
+                {item.name[locale]} × {item.quantity}
               </span>
               <span className="font-medium text-ink">
-                {(item.price * item.quantity).toFixed(2)} {order.currency}
+                {(item.price * item.quantity).toFixed(2)} {dict.featured.currency}
               </span>
             </div>
           ))}
@@ -79,7 +84,7 @@ export function ConfirmationView({ locale, dict }: { locale: Locale; dict: Dicti
         <div className="mt-4 flex justify-between border-t border-pine/10 pt-4 font-display font-bold text-pine">
           <span>{dict.confirmation.total}</span>
           <span>
-            {order.subtotal.toFixed(2)} {order.currency}
+            {order.subtotal.toFixed(2)} {dict.featured.currency}
           </span>
         </div>
       </BlobCard>

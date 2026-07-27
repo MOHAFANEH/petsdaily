@@ -54,7 +54,10 @@ export async function POST(request: NextRequest) {
     return [
       {
         productSlug: row.product_slug,
-        name: product.name.en,
+        // Store both locale names — this is a customer-facing record
+        // (the confirmation page), not an internal-only log, so it needs
+        // to render in whichever language the customer is using.
+        name: product.name,
         price: product.price,
         quantity: row.quantity,
       },
