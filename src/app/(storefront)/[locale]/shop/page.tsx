@@ -54,6 +54,7 @@ export default async function ShopPage({
             currency={dict.featured.currency}
             addToCartLabel={dict.featured.addToCart}
             addedLabel={dict.product.added}
+            soldOutLabel={dict.product.soldOut}
           />
         ))}
       </div>

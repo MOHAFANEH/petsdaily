@@ -269,3 +269,50 @@ create table if not exists public.admin_notifications (
 
 alter table public.admin_notifications enable row level security;
 -- No policies — service-role only, same pattern as phone_otp_codes.
+
+-- ============================================================
+-- Phase 6: inventory, product media, customer profiles
+-- ============================================================
+
+-- Inventory / merchandising fields added to the existing products table.
+-- sku is a short internal code shown in the admin list (no QR — out of
+-- scope). is_active lets admins pull a product from the storefront without
+-- deleting it, so it stays intact on past orders' immutable item snapshots.
+alter table public.products add column if not exists stock integer not null default 0;
+alter table public.products add column if not exists low_stock_threshold integer not null default 5;
+alter table public.products add column if not exists sku text;
+alter table public.products add column if not exists image_url text;
+alter table public.products add column if not exists is_active boolean not null default true;
+
+-- Public Storage bucket for admin-uploaded product photos. Uploads only
+-- ever happen server-side through /api/admin/products/upload using the
+-- service role, so no INSERT/UPDATE storage policy is needed for
+-- anon/authenticated — only public read.
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Anyone can view product images" on storage.objects;
+create policy "Anyone can view product images"
+  on storage.objects
+  for select
+  using (bucket_id = 'product-images');
+
+-- Self-reported, optional age range (never exact birthdate — see Phase 6
+-- brief). A customer manages their own row from /[locale]/account; no admin
+-- write path, and admins read it only as part of the customer directory via
+-- the service role.
+create table if not exists public.customer_profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  age_range text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.customer_profiles enable row level security;
+
+drop policy if exists "Users manage their own profile" on public.customer_profiles;
+create policy "Users manage their own profile"
+  on public.customer_profiles
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

@@ -58,10 +58,15 @@ export default async function ProductPage({
 
       <div className="mt-6 grid gap-8 md:grid-cols-2">
         <div
-          className="blob-card flex h-64 items-center justify-center bg-mist text-7xl sm:h-80"
+          className="blob-card relative flex h-64 items-center justify-center overflow-hidden bg-mist text-7xl sm:h-80"
           aria-hidden="true"
         >
-          🐾
+          {product.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- Storage-hosted product photo, arbitrary admin-uploaded URL
+            <img src={product.imageUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            "🐾"
+          )}
         </div>
 
         <div>
@@ -91,6 +96,8 @@ export default async function ProductPage({
             quantityLabel={dict.product.quantity}
             addToCartLabel={dict.product.addToCart}
             addedLabel={dict.product.added}
+            soldOut={product.stock <= 0}
+            soldOutLabel={dict.product.soldOut}
           />
         </div>
       </div>

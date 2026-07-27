@@ -9,15 +9,29 @@ export function ProductAddToCart({
   quantityLabel,
   addToCartLabel,
   addedLabel,
+  soldOut,
+  soldOutLabel,
 }: {
   productSlug: string;
   quantityLabel: string;
   addToCartLabel: string;
   addedLabel: string;
+  soldOut?: boolean;
+  soldOutLabel?: string;
 }) {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
+
+  if (soldOut) {
+    return (
+      <div className="mt-8">
+        <span className="inline-block rounded-full bg-ink/10 px-6 py-3 font-body text-sm font-semibold text-ink/60">
+          {soldOutLabel}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-8 flex flex-wrap items-end gap-4">

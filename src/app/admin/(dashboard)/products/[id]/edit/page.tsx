@@ -10,7 +10,10 @@ export default async function EditProductPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const [categories, products] = await Promise.all([getCategories(supabase), getProducts(supabase)]);
+  const [categories, products] = await Promise.all([
+    getCategories(supabase),
+    getProducts(supabase, { includeInactive: true }),
+  ]);
   const product = products.find((item) => item.id === id);
 
   if (!product) notFound();

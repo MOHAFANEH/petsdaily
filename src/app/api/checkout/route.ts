@@ -113,6 +113,24 @@ export async function POST(request: NextRequest) {
   // Order is recorded — clear the cart it was placed from.
   await supabase.from("cart_items").delete().eq("user_id", user.id);
 
+  // Decrement stock for what was just ordered. Customers only have a
+  // public-read policy on products, so this goes through the service role;
+  // best-effort in the same way as the notification below — the order is
+  // already paid and recorded, a stock-sync hiccup shouldn't fail it.
+  try {
+    const admin = createAdminClient();
+    for (const row of cartRows) {
+      const product = getProduct(catalog, row.product_slug);
+      if (!product) continue;
+      await admin
+        .from("products")
+        .update({ stock: Math.max(0, product.stock - row.quantity) })
+        .eq("id", product.id);
+    }
+  } catch (error) {
+    console.error("Failed to decrement product stock after checkout", error);
+  }
+
   // Mock new-order notification (no Slack/real email this phase — just a
   // row the admin notifications feed reads back). Best-effort: a failure
   // here must never fail the checkout that already succeeded.

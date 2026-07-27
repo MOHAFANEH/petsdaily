@@ -36,7 +36,8 @@
     "quantity": "Quantity",
     "addToCart": "Add to cart",
     "added": "Added",
-    "description": "Description"
+    "description": "Description",
+    "soldOut": "Sold out"
   },
   "cart": {
     "title": "Your cart",
@@ -77,6 +78,22 @@
     "total": "Total",
     "continueShopping": "Continue shopping",
     "notFound": "We couldn't find that order."
+  },
+  "account": {
+    "title": "Your account",
+    "loginRequired": "Please log in to view your account.",
+    "logInLink": "Log in",
+    "ageRange": "Age range (optional)",
+    "ageRangeHint": "Optional — helps us tailor recommendations. We never ask for your exact birthdate.",
+    "preferNotToSay": "Prefer not to say",
+    "under18": "Under 18",
+    "age18to24": "18–24",
+    "age25to34": "25–34",
+    "age35to44": "35–44",
+    "age45to54": "45–54",
+    "age55plus": "55+",
+    "save": "Save",
+    "saved": "Saved."
   },
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",

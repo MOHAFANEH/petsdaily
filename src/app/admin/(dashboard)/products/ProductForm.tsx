@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Category, Product } from "@/lib/products";
-import { AdminField, AdminSelect, AdminTextarea, AdminButton, AdminError } from "@/components/admin/AdminUI";
+import {
+  AdminField,
+  AdminSelect,
+  AdminTextarea,
+  AdminButton,
+  AdminError,
+} from "@/components/admin/AdminUI";
 
 export function ProductForm({
   categories,
@@ -15,6 +21,29 @@ export function ProductForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
+  const [isActive, setIsActive] = useState(product?.isActive ?? true);
+
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setError(null);
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch("/api/admin/products/upload", { method: "POST", body: formData });
+    setUploading(false);
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setError(data?.error ?? "Image upload failed.");
+      return;
+    }
+    const data = await res.json();
+    setImageUrl(data.url);
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -30,6 +59,11 @@ export function ProductForm({
       descriptionAr: form.get("descriptionAr"),
       price: form.get("price"),
       categorySlug: form.get("categorySlug"),
+      sku: form.get("sku"),
+      stock: form.get("stock"),
+      lowStockThreshold: form.get("lowStockThreshold"),
+      imageUrl,
+      isActive,
     };
 
     const url = product ? `/api/admin/products/${product.id}` : "/api/admin/products";
@@ -74,11 +108,56 @@ export function ProductForm({
           required
           defaultValue={product?.price}
         />
+        <AdminField label="SKU" name="sku" defaultValue={product?.sku ?? ""} placeholder="PD-DOGFOOD-001" />
+        <AdminField
+          label="Stock"
+          name="stock"
+          type="number"
+          min="0"
+          step="1"
+          required
+          defaultValue={product?.stock ?? 0}
+        />
+        <AdminField
+          label="Low-stock threshold"
+          name="lowStockThreshold"
+          type="number"
+          min="0"
+          step="1"
+          required
+          defaultValue={product?.lowStockThreshold ?? 5}
+        />
       </div>
       <AdminTextarea label="Description (EN)" name="descriptionEn" required defaultValue={product?.description.en} />
       <AdminTextarea label="Description (AR)" name="descriptionAr" dir="rtl" required defaultValue={product?.description.ar} />
+
+      <label className="flex flex-col gap-1.5">
+        <span className="font-body text-sm font-medium text-cloud/80">Product image</span>
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={handleImageChange}
+          disabled={uploading}
+          className="font-body text-sm text-cloud/70"
+        />
+      </label>
+      {uploading && <p className="font-body text-xs text-cloud/60">Uploading…</p>}
+      {imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- admin-only preview of an arbitrary uploaded Storage URL
+        <img src={imageUrl} alt="" className="h-24 w-24 rounded-xl object-cover" />
+      )}
+
+      <label className="flex items-center gap-2 font-body text-sm text-cloud/80">
+        <input
+          type="checkbox"
+          checked={isActive}
+          onChange={(event) => setIsActive(event.target.checked)}
+        />
+        Visible on storefront
+      </label>
+
       <div className="flex gap-3">
-        <AdminButton type="submit" disabled={busy}>
+        <AdminButton type="submit" disabled={busy || uploading}>
           {product ? "Save changes" : "Create product"}
         </AdminButton>
         <AdminButton type="button" variant="secondary" onClick={() => router.push("/admin/products")}>

@@ -31,6 +31,11 @@ export interface Product {
   price: number;
   category: CategorySlug;
   description: LocalizedText;
+  sku: string | null;
+  stock: number;
+  lowStockThreshold: number;
+  imageUrl: string | null;
+  isActive: boolean;
 }
 
 interface CategoryRow {
@@ -50,6 +55,11 @@ interface ProductRow {
   description_ar: string;
   price: number;
   category_slug: string;
+  sku: string | null;
+  stock: number;
+  low_stock_threshold: number;
+  image_url: string | null;
+  is_active: boolean;
 }
 
 function mapCategory(row: CategoryRow): Category {
@@ -69,6 +79,11 @@ function mapProduct(row: ProductRow): Product {
     price: Number(row.price),
     category: row.category_slug,
     description: { en: row.description_en, ar: row.description_ar },
+    sku: row.sku,
+    stock: row.stock,
+    lowStockThreshold: row.low_stock_threshold,
+    imageUrl: row.image_url,
+    isActive: row.is_active,
   };
 }
 
@@ -82,12 +97,20 @@ export async function getCategories(supabase: SupabaseClient): Promise<Category[
   return data.map(mapCategory);
 }
 
-export async function getProducts(supabase: SupabaseClient): Promise<Product[]> {
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, slug, name_en, name_ar, description_en, description_ar, price, category_slug")
-    .order("created_at", { ascending: true });
+const PRODUCT_COLUMNS =
+  "id, slug, name_en, name_ar, description_en, description_ar, price, category_slug, sku, stock, low_stock_threshold, image_url, is_active";
 
+// Storefront pages call this with no args and only ever see active
+// products. The admin panel passes includeInactive so hidden products still
+// show up in product management (delisting isn't deleting).
+export async function getProducts(
+  supabase: SupabaseClient,
+  { includeInactive = false }: { includeInactive?: boolean } = {}
+): Promise<Product[]> {
+  let query = supabase.from("products").select(PRODUCT_COLUMNS).order("created_at", { ascending: true });
+  if (!includeInactive) query = query.eq("is_active", true);
+
+  const { data, error } = await query;
   if (error || !data) return [];
   return data.map(mapProduct);
 }

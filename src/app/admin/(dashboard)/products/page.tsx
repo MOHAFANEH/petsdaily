@@ -4,12 +4,13 @@ import { getCategories, getProducts } from "@/lib/products";
 import { AdminCard, AdminButton } from "@/components/admin/AdminUI";
 import { DeleteProductButton } from "./DeleteProductButton";
 import { DeleteCategoryButton } from "./DeleteCategoryButton";
+import { ActiveToggle } from "./ActiveToggle";
 
 export default async function AdminProductsPage() {
   const supabase = await createClient();
   const [categories, products] = await Promise.all([
     getCategories(supabase),
-    getProducts(supabase),
+    getProducts(supabase, { includeInactive: true }),
   ]);
 
   return (
@@ -61,31 +62,66 @@ export default async function AdminProductsPage() {
         <table className="w-full border-collapse font-body text-sm text-cloud">
           <thead>
             <tr className="border-b border-cloud/10 text-start text-cloud/60">
+              <th className="py-2 text-start">Image</th>
               <th className="py-2 text-start">Name</th>
+              <th className="py-2 text-start">SKU</th>
               <th className="py-2 text-start">Category</th>
               <th className="py-2 text-start">Price</th>
+              <th className="py-2 text-start">Stock</th>
+              <th className="py-2 text-start">Status</th>
               <th className="py-2 text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => (
-              <tr key={product.id} className="border-b border-cloud/5">
-                <td className="py-2">{product.name.en}</td>
-                <td className="py-2">{product.category}</td>
-                <td className="py-2">{product.price.toFixed(2)} JOD</td>
-                <td className="py-2 text-end">
-                  <div className="flex justify-end gap-2">
-                    <Link
-                      href={`/admin/products/${product.id}/edit`}
-                      className="rounded-full border border-cloud/20 px-3 py-1.5 text-xs font-semibold text-cloud hover:bg-cloud/10"
-                    >
-                      Edit
-                    </Link>
-                    <DeleteProductButton id={product.id} />
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {products.map((product) => {
+              const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
+              const isSoldOut = product.stock <= 0;
+              return (
+                <tr key={product.id} className="border-b border-cloud/5">
+                  <td className="py-2">
+                    {product.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- admin list thumbnail of a Storage-hosted URL
+                      <img src={product.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                    ) : (
+                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-cloud/10 text-lg" aria-hidden="true">
+                        🐾
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2">{product.name.en}</td>
+                  <td className="py-2 text-cloud/60">{product.sku || "—"}</td>
+                  <td className="py-2">{product.category}</td>
+                  <td className="py-2">{product.price.toFixed(2)} JOD</td>
+                  <td className="py-2">
+                    {product.stock}
+                    {isSoldOut && (
+                      <span className="ms-2 rounded-full bg-coral-deep/20 px-2 py-0.5 text-xs font-semibold text-coral-deep">
+                        Sold out
+                      </span>
+                    )}
+                    {!isSoldOut && isLowStock && (
+                      <span className="ms-2 rounded-full bg-marigold/20 px-2 py-0.5 text-xs font-semibold text-marigold">
+                        Low stock
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2">
+                    <ActiveToggle id={product.id} isActive={product.isActive} />
+                  </td>
+                  <td className="py-2 text-end">
+                    <div className="flex justify-end gap-2">
+                      <Link
+                        href={`/admin/products/${product.id}/edit`}
+                        className="rounded-full border border-cloud/20 px-3 py-1.5 text-xs font-semibold text-cloud hover:bg-cloud/10"
+                      >
+                        Edit
+                      </Link>
+                      <DeleteProductButton id={product.id} />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </AdminCard>
