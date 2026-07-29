@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 // Verifies the OTP and creates the account in one server-side step (rather
 // than trusting a client-side "already verified" flag), then returns success
@@ -13,11 +14,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // — see supabase/schema.sql), and only this last step — creating a
 // phone-confirmed user directly — needs the admin API.
 export async function POST(request: NextRequest) {
+  // Guessing a 6-digit code is only hard if guesses are capped. The RPC also
+  // counts attempts per code, but that resets whenever a new code is issued —
+  // this limit is per IP and doesn't.
+  const ipLimited = enforceRateLimit(request, "otp-verify-ip", 10, 15 * 60_000);
+  if (ipLimited) return ipLimited;
+
   const { phone, code, password } = await request.json();
 
   if (!phone || !code || !password) {
     return NextResponse.json({ error: "Missing phone, code, or password." }, { status: 400 });
   }
+
+  const phoneLimited = enforceRateLimit(request, "otp-verify-phone", 5, 15 * 60_000, phone);
+  if (phoneLimited) return phoneLimited;
 
   let supabase;
   try {

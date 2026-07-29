@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   MOCK_FACEBOOK_PASSWORD,
   MOCK_FACEBOOK_PROFILE,
@@ -13,7 +15,12 @@ import {
 // user_metadata exactly like a real OAuth provider would), then hands the
 // browser a fixed password so it can establish a normal session via
 // signInWithPassword. No real Facebook provider config is touched.
-export async function POST() {
+export async function POST(request: NextRequest) {
+  // Hands back a working password for the demo account, so it shouldn't be
+  // freely spammable even though the account is fake.
+  const limited = enforceRateLimit(request, "mock-facebook", 10, 15 * 60_000);
+  if (limited) return limited;
+
   let supabase;
   try {
     supabase = createAdminClient();

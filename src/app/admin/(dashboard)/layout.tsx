@@ -22,9 +22,12 @@ export default async function DashboardLayout({
         </Link>
         <span className="font-body text-sm text-cloud/60">{admin.email}</span>
       </header>
-      <div className="flex flex-1">
+      {/* Stacks on mobile: a 224px sidebar beside content leaves ~100px of
+          usable width at 375px. min-w-0 lets the main column shrink so its
+          scrollable tables don't force the page wider. */}
+      <div className="flex flex-1 flex-col md:flex-row">
         <AdminNav />
-        <main className="flex-1 px-6 py-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       </div>
     </div>
   );

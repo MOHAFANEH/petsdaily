@@ -93,8 +93,15 @@ begin
 end;
 $$;
 
-grant execute on function public.request_phone_otp(text, text) to anon, authenticated;
-grant execute on function public.verify_phone_otp(text, text) to anon, authenticated;
+-- Phase 8 (security pass): these were originally granted to anon so the
+-- browser could call them directly. That made the OTP endpoints impossible
+-- to rate limit — a client can always skip a limit enforced in our app if it
+-- can reach the RPC itself. Both are now called only from server routes
+-- (/api/auth/request-otp and /api/auth/phone-signup) using the service role,
+-- which bypasses these grants, so revoking costs nothing and closes the
+-- bypass. REVOKE is safe to re-run and safe on a fresh database.
+revoke execute on function public.request_phone_otp(text, text) from anon, authenticated;
+revoke execute on function public.verify_phone_otp(text, text) from anon, authenticated;
 
 -- ============================================================
 -- Orders (Phase 4 checkout)

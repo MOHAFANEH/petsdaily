@@ -47,7 +47,7 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
     }
 
     try {
-      const { devCode: code } = await requestPhoneOtp(supabase, identifier);
+      const { devCode: code } = await requestPhoneOtp(identifier);
       setDevCode(code ?? null);
       setStep("verify");
     } catch {
@@ -83,7 +83,7 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
     }
 
     try {
-      const { devCode: code } = await requestPhoneOtp(supabase, identifier);
+      const { devCode: code } = await requestPhoneOtp(identifier);
       setDevCode(code ?? null);
     } catch {
       setError(t.error);

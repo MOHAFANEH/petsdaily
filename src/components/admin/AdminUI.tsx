@@ -7,8 +7,10 @@ export function AdminCard({
   className?: string;
   children: ReactNode;
 }) {
+  // overflow-x-auto so the wide data tables these cards hold scroll inside
+  // the card at narrow widths instead of blowing out the whole page.
   return (
-    <div className={`rounded-2xl border border-cloud/10 bg-cloud/5 p-6 ${className}`}>
+    <div className={`overflow-x-auto rounded-2xl border border-cloud/10 bg-cloud/5 p-6 ${className}`}>
       {children}
     </div>
   );

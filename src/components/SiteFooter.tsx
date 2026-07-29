@@ -50,7 +50,8 @@ export function SiteFooter({
           </Link>
         </div>
 
-        <p className="mt-8 text-xs text-cloud/60">
+        {/* /80 not /60: at 12px on pine this was 4.36:1, just under the 4.5:1 AA floor. */}
+        <p className="mt-8 text-xs text-cloud/80">
           © {new Date().getFullYear()} PetsDaily. {dict.footer.rights}
         </p>
       </div>

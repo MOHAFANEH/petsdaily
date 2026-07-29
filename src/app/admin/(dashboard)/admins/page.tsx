@@ -24,22 +24,24 @@ export default async function AdminAdminsPage() {
       </AdminCard>
 
       <AdminCard className="mt-6">
-        <table className="w-full border-collapse font-body text-sm text-cloud">
-          <thead>
-            <tr className="border-b border-cloud/10 text-cloud/60">
-              <th className="py-2 text-start">Email</th>
-              <th className="py-2 text-start">Added</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(admins ?? []).map((admin) => (
-              <tr key={admin.user_id} className="border-b border-cloud/5">
-                <td className="py-2">{admin.email}</td>
-                <td className="py-2">{new Date(admin.created_at).toLocaleDateString()}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse font-body text-sm text-cloud">
+            <thead>
+              <tr className="border-b border-cloud/10 text-cloud/60">
+                <th className="py-2 text-start">Email</th>
+                <th className="py-2 text-start">Added</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(admins ?? []).map((admin) => (
+                <tr key={admin.user_id} className="border-b border-cloud/5">
+                  <td className="py-2">{admin.email}</td>
+                  <td className="py-2">{new Date(admin.created_at).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </AdminCard>
     </div>
   );

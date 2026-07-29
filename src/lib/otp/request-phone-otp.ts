@@ -1,25 +1,18 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { otpProvider } from "@/lib/otp";
-
-function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
-
-// Stores the code via the phone_otp_codes table's SECURITY DEFINER RPC (see
-// supabase/schema.sql — the table itself is never directly readable by the
-// anon role), then hands it to the configured OtpProvider to "deliver".
-// Returns the code back to the caller only when the active provider is the
-// mock (exposesCodeForDemo), so the UI can show it for a live demo.
-export async function requestPhoneOtp(supabase: SupabaseClient, phone: string) {
-  const code = generateCode();
-
-  const { error } = await supabase.rpc("request_phone_otp", {
-    p_phone: phone,
-    p_code: code,
+// Calls our own rate-limited endpoint rather than the Supabase RPC directly.
+// The RPC's anon EXECUTE grant is revoked (see supabase/schema.sql), so the
+// browser genuinely cannot bypass the limit by calling Supabase itself.
+export async function requestPhoneOtp(phone: string) {
+  const res = await fetch("/api/auth/request-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone }),
   });
-  if (error) throw error;
 
-  await otpProvider.sendCode(phone, code);
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? "Could not send the code.");
+  }
 
-  return { devCode: otpProvider.exposesCodeForDemo ? code : undefined };
+  const data = await res.json();
+  return { devCode: data.devCode as string | undefined };
 }

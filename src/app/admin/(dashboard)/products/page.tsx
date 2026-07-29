@@ -59,6 +59,7 @@ export default async function AdminProductsPage() {
       </AdminCard>
 
       <AdminCard className="mt-6">
+        <div className="overflow-x-auto">
         <table className="w-full border-collapse font-body text-sm text-cloud">
           <thead>
             <tr className="border-b border-cloud/10 text-start text-cloud/60">
@@ -124,6 +125,7 @@ export default async function AdminProductsPage() {
             })}
           </tbody>
         </table>
+        </div>
       </AdminCard>
     </div>
   );
