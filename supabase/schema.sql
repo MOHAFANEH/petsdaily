@@ -316,3 +316,50 @@ create policy "Users manage their own profile"
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- ============================================================
+-- Phase 7: legal pages (Privacy Policy, Terms of Service)
+-- ============================================================
+
+-- Two rows, keyed by slug. Public read (storefront pages render this
+-- directly), writes only via /api/admin/legal/* using the service role —
+-- same pattern as site_settings/categories/products. Body is plain text
+-- (paragraphs split on blank lines), matching how the rest of the admin
+-- handles text — no rich text/markdown editor elsewhere in the app.
+create table if not exists public.legal_pages (
+  slug text primary key,
+  title_en text not null,
+  title_ar text not null,
+  body_en text not null,
+  body_ar text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.legal_pages enable row level security;
+
+drop policy if exists "Anyone can read legal pages" on public.legal_pages;
+create policy "Anyone can read legal pages"
+  on public.legal_pages
+  for select
+  using (true);
+
+-- Seed: a bracketed placeholder skeleton, not real legal copy — the admin
+-- brief asked to leave placeholders visible in the admin UI until real
+-- content is pasted in and reviewed by a lawyer before launch. ON CONFLICT
+-- DO NOTHING so a re-run never clobbers content the admin has since edited.
+insert into public.legal_pages (slug, title_en, title_ar, body_en, body_ar) values
+(
+  'privacy-policy',
+  'Privacy Policy',
+  'سياسة الخصوصية',
+  E'Last updated: [DATE]\n\nThis Privacy Policy describes how [COMPANY LEGAL NAME] ("we", "us", or "our") collects, uses, and shares information when you use the PetsDaily website and services.\n\n1. Information We Collect\n\nWe collect information you provide directly, such as your name, email address, phone number, delivery address, and order history. We also collect information automatically, such as device and usage data.\n\n2. How We Use Your Information\n\nWe use your information to process orders, communicate with you, improve our services, and comply with legal obligations.\n\n3. Sharing Your Information\n\nWe do not sell your personal information. We may share it with service providers who help us operate PetsDaily (e.g. payment processors, delivery partners), or when required by law.\n\n4. Data Retention\n\nWe retain your information for as long as necessary to provide our services and comply with legal obligations.\n\n5. Your Rights\n\nYou may request access to, correction of, or deletion of your personal information by contacting us at [CONTACT EMAIL].\n\n6. Contact Us\n\nIf you have questions about this Privacy Policy, contact us at [CONTACT EMAIL] or [COMPANY ADDRESS].\n\n[PLACEHOLDER DRAFT — replace all bracketed sections and have this reviewed by a lawyer before launch.]',
+  E'[ملاحظة: لم تتم كتابة النسخة العربية من سياسة الخصوصية بعد. يرجى إضافة الترجمة العربية الكاملة هنا قبل الإطلاق، وليس ترجمة آلية للنص الإنجليزي.]'
+),
+(
+  'terms-of-service',
+  'Terms of Service',
+  'شروط الخدمة',
+  E'Last updated: [DATE]\n\nThese Terms of Service ("Terms") govern your use of the PetsDaily website and services, operated by [COMPANY LEGAL NAME].\n\n1. Acceptance of Terms\n\nBy using PetsDaily, you agree to these Terms. If you do not agree, please do not use our services.\n\n2. Orders and Payment\n\nAll orders are subject to availability and confirmation. Prices are listed in Jordanian Dinar (JOD) and may change without notice. Payment is processed through our supported payment methods.\n\n3. Delivery\n\nWe aim to deliver orders within the estimated timeframe shown at checkout, but delivery times are not guaranteed.\n\n4. Returns and Refunds\n\n[PLACEHOLDER — describe your returns/refund policy here.]\n\n5. Limitation of Liability\n\nTo the maximum extent permitted by law, [COMPANY LEGAL NAME] is not liable for indirect or consequential damages arising from your use of our services.\n\n6. Governing Law\n\nThese Terms are governed by the laws of [JURISDICTION, e.g. the Hashemite Kingdom of Jordan].\n\n7. Contact Us\n\nQuestions about these Terms? Contact us at [CONTACT EMAIL].\n\n[PLACEHOLDER DRAFT — replace all bracketed sections and have this reviewed by a lawyer before launch.]',
+  E'[ملاحظة: لم تتم كتابة النسخة العربية من شروط الخدمة بعد. يرجى إضافة الترجمة العربية الكاملة هنا قبل الإطلاق، وليس ترجمة آلية للنص الإنجليزي.]'
+)
+on conflict (slug) do nothing;

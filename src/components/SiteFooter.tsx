@@ -1,7 +1,16 @@
-import type { Dictionary } from "@/lib/i18n";
+import Link from "next/link";
+import type { Dictionary, Locale } from "@/lib/i18n";
 import type { SiteSettings } from "@/lib/site-settings";
 
-export function SiteFooter({ dict, settings }: { dict: Dictionary; settings: SiteSettings }) {
+export function SiteFooter({
+  locale,
+  dict,
+  settings,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  settings: SiteSettings;
+}) {
   const socials = [
     { label: "Instagram", href: settings.socialInstagramUrl },
     { label: "Facebook", href: settings.socialFacebookUrl },
@@ -30,6 +39,15 @@ export function SiteFooter({ dict, settings }: { dict: Dictionary; settings: Sit
               {social.label}
             </a>
           ))}
+        </div>
+
+        <div className="mt-6 flex items-center gap-4 font-body text-sm text-cloud/70">
+          <Link href={`/${locale}/privacy-policy`} className="hover:text-cloud hover:underline">
+            {dict.footer.privacyPolicy}
+          </Link>
+          <Link href={`/${locale}/terms-of-service`} className="hover:text-cloud hover:underline">
+            {dict.footer.termsOfService}
+          </Link>
         </div>
 
         <p className="mt-8 text-xs text-cloud/60">

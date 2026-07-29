@@ -12,6 +12,7 @@ const links = [
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/notifications", label: "Notifications" },
   { href: "/admin/settings", label: "Social links" },
+  { href: "/admin/legal", label: "Legal pages" },
   { href: "/admin/admins", label: "Admin users" },
 ];
 

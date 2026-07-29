@@ -79,7 +79,7 @@ export default async function StorefrontLayout({
         <CartProvider>
           <SiteHeader locale={locale} dict={dict} />
           <main className="flex-1">{children}</main>
-          <SiteFooter dict={dict} settings={settings} />
+          <SiteFooter locale={locale} dict={dict} settings={settings} />
         </CartProvider>
       </body>
     </html>

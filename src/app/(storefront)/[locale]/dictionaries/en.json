@@ -98,7 +98,9 @@
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",
     "follow": "Follow us",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Terms of Service"
   },
   "auth": {
     "logOut": "Log out",
