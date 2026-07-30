@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { BlobCard } from "@/components/BlobCard";
 import { AddToCartButton } from "@/components/AddToCartButton";
+import { PriceTag } from "@/components/PriceTag";
 
 export function ProductCard({
   locale,
@@ -46,9 +47,7 @@ export function ProductCard({
         <p className="mt-3 flex-1 font-body text-sm font-medium text-ink">
           {product.name[locale]}
         </p>
-        <span className="mt-3 font-display font-bold text-pine">
-          {product.price.toFixed(2)} {currency}
-        </span>
+        <PriceTag product={product} currency={currency} className="mt-3 font-display font-bold text-pine" />
       </Link>
       <AddToCartButton
         productSlug={product.slug}

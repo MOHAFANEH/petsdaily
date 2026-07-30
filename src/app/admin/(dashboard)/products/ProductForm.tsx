@@ -47,10 +47,18 @@ export function ProductForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
     setError(null);
 
     const form = new FormData(event.currentTarget);
+    const priceValue = Number(form.get("price"));
+    const discountRaw = form.get("discountPrice");
+    const discountValue = discountRaw === "" ? null : Number(discountRaw);
+    if (discountValue !== null && discountValue >= priceValue) {
+      setError("Discount price must be lower than the regular price.");
+      return;
+    }
+
+    setBusy(true);
     const payload = {
       slug: form.get("slug"),
       nameEn: form.get("nameEn"),
@@ -58,6 +66,7 @@ export function ProductForm({
       descriptionEn: form.get("descriptionEn"),
       descriptionAr: form.get("descriptionAr"),
       price: form.get("price"),
+      discountPrice: discountValue,
       categorySlug: form.get("categorySlug"),
       sku: form.get("sku"),
       stock: form.get("stock"),
@@ -107,6 +116,15 @@ export function ProductForm({
           min="0"
           required
           defaultValue={product?.price}
+        />
+        <AdminField
+          label="Discount price (JOD)"
+          name="discountPrice"
+          type="number"
+          step="0.01"
+          min="0"
+          placeholder="Leave empty for no discount"
+          defaultValue={product?.discountPrice ?? ""}
         />
         <AdminField label="SKU" name="sku" defaultValue={product?.sku ?? ""} placeholder="PD-DOGFOOD-001" />
         <AdminField

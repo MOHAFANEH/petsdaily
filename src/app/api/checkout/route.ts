@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getProduct, getProducts } from "@/lib/products";
+import { effectivePrice, getProduct, getProducts } from "@/lib/products";
 import { getPaymentProvider, isPaymentProviderId, type PaymentProviderId } from "@/lib/payments";
 import { getSiteSettings } from "@/lib/site-settings";
 import { calculateDelivery } from "@/lib/delivery";
@@ -267,7 +267,11 @@ function buildItems(
       {
         productSlug: row.product_slug,
         name: product.name,
-        price: product.price,
+        // The price actually charged — a product's discount_price when
+        // set, never the regular price. This is what ends up on the
+        // immutable order-item snapshot, so past orders keep showing
+        // whatever was really paid even if the discount changes later.
+        price: effectivePrice(product),
         quantity: row.quantity,
       },
     ];

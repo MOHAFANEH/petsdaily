@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { getProduct, type Product } from "@/lib/products";
+import { effectivePrice, getProduct, type Product } from "@/lib/products";
 
 // Cart line items are just { productSlug, quantity } — no name/price snapshot.
 // That's deliberate: it's the same shape a Supabase `cart_items` row takes
@@ -299,7 +299,13 @@ export function useCart() {
 
 export interface CartLineWithProduct extends CartLine {
   name: string;
+  // The price actually charged (product.discountPrice when set) — every
+  // total in the cart/checkout UI is built from this, never from
+  // originalPrice. originalPrice/hasDiscount exist only so the cart line
+  // can render the same strikethrough treatment as everywhere else.
   price: number;
+  originalPrice: number;
+  hasDiscount: boolean;
   lineTotal: number;
 }
 
@@ -315,12 +321,15 @@ export function useCartLinesWithProducts(
       lines.flatMap((line) => {
         const product = getProduct(products, line.productSlug);
         if (!product) return [];
+        const price = effectivePrice(product);
         return [
           {
             ...line,
             name: product.name[locale],
-            price: product.price,
-            lineTotal: product.price * line.quantity,
+            price,
+            originalPrice: product.price,
+            hasDiscount: product.discountPrice !== null && product.discountPrice < product.price,
+            lineTotal: price * line.quantity,
           },
         ];
       }),

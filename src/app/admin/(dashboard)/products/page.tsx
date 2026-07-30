@@ -92,7 +92,18 @@ export default async function AdminProductsPage() {
                   <td className="py-2">{product.name.en}</td>
                   <td className="py-2 text-cloud/60">{product.sku || "—"}</td>
                   <td className="py-2">{product.category}</td>
-                  <td className="py-2">{product.price.toFixed(2)} JOD</td>
+                  <td className="py-2">
+                    {product.discountPrice !== null ? (
+                      <>
+                        <span className="text-cloud/50 line-through">{product.price.toFixed(2)}</span>{" "}
+                        <span className="font-semibold text-coral-deep">
+                          {product.discountPrice.toFixed(2)} JOD
+                        </span>
+                      </>
+                    ) : (
+                      `${product.price.toFixed(2)} JOD`
+                    )}
+                  </td>
                   <td className="py-2">
                     {product.stock}
                     {isSoldOut && (

@@ -8,6 +8,7 @@ import { useCart, useCartLinesWithProducts } from "@/lib/cart";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { BlobCard } from "@/components/BlobCard";
 import { OrderSummaryExtras } from "@/components/checkout/OrderSummaryExtras";
+import { PriceTag } from "@/components/PriceTag";
 
 export function CartView({
   locale,
@@ -64,9 +65,11 @@ export function CartView({
 
             <div className="flex-1">
               <p className="font-body text-sm font-medium text-ink">{line.name}</p>
-              <p className="mt-1 font-display font-bold text-pine">
-                {line.price.toFixed(2)} {dict.featured.currency}
-              </p>
+              <PriceTag
+                product={{ price: line.originalPrice, discountPrice: line.hasDiscount ? line.price : null }}
+                currency={dict.featured.currency}
+                className="mt-1 block font-display font-bold text-pine"
+              />
             </div>
 
             <QuantityStepper

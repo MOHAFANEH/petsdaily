@@ -467,6 +467,7 @@ alter table public.orders alter column total set not null;
 
 alter table public.orders alter column user_id drop not null;
 alter table public.orders add column if not exists guest_email text;
+alter table public.orders drop constraint if exists orders_user_or_guest_check;
 alter table public.orders add constraint orders_user_or_guest_check
   check (user_id is not null or guest_email is not null);
 
@@ -494,3 +495,18 @@ create policy "Users cancel their own pending orders"
   for update
   using (auth.uid() = user_id and status in ('pending', 'processing'))
   with check (auth.uid() = user_id and status = 'cancelled');
+
+-- ============================================================
+-- Phase 11: product-level discount price
+-- ============================================================
+
+-- Optional sale price. Null = no discount, storefront shows the regular
+-- price exactly as before. When set, it must be strictly lower than price
+-- — enforced here AND in the admin API routes (belt and suspenders, since
+-- the admin routes are the only write path but a constraint costs nothing
+-- and catches any future write path that forgets to check).
+alter table public.products add column if not exists discount_price numeric(10, 2);
+
+alter table public.products drop constraint if exists products_discount_price_check;
+alter table public.products add constraint products_discount_price_check
+  check (discount_price is null or discount_price < price);

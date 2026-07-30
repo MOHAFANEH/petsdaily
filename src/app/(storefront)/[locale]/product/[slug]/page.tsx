@@ -6,6 +6,7 @@ import { getCategories, getCategory, getProduct, getProducts, getRelatedProducts
 import { createClient } from "@/lib/supabase/server";
 import { ProductAddToCart } from "@/components/ProductAddToCart";
 import { ProductCard } from "@/components/ProductCard";
+import { PriceTag } from "@/components/PriceTag";
 
 // DB-backed and admin-editable now — rendered dynamically, no
 // generateStaticParams (a product the admin just added is visible right
@@ -80,9 +81,11 @@ export default async function ProductPage({
           <h1 className="mt-2 font-display text-3xl font-bold text-pine sm:text-4xl">
             {product.name[locale]}
           </h1>
-          <p className="mt-3 font-display text-2xl font-bold text-ink">
-            {product.price.toFixed(2)} {dict.featured.currency}
-          </p>
+          <PriceTag
+            product={product}
+            currency={dict.featured.currency}
+            className="mt-3 block font-display text-2xl font-bold text-ink"
+          />
 
           <div className="mt-6">
             <h2 className="font-body text-sm font-semibold uppercase tracking-wide text-ink/60">

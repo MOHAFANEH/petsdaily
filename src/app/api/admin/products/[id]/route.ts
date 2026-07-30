@@ -18,6 +18,7 @@ export async function PUT(
     descriptionEn,
     descriptionAr,
     price,
+    discountPrice,
     categorySlug,
     sku,
     stock,
@@ -32,6 +33,21 @@ export async function PUT(
   const priceNum = Number(price);
   if (!Number.isFinite(priceNum) || priceNum < 0) {
     return NextResponse.json({ error: "Invalid price." }, { status: 400 });
+  }
+  const discountPriceNum =
+    discountPrice === "" || discountPrice === null || discountPrice === undefined
+      ? null
+      : Number(discountPrice);
+  if (discountPriceNum !== null) {
+    if (!Number.isFinite(discountPriceNum) || discountPriceNum < 0) {
+      return NextResponse.json({ error: "Invalid discount price." }, { status: 400 });
+    }
+    if (discountPriceNum >= priceNum) {
+      return NextResponse.json(
+        { error: "Discount price must be lower than the regular price." },
+        { status: 400 }
+      );
+    }
   }
   const stockNum = Number(stock) || 0;
   const lowStockNum = Number(lowStockThreshold) || 5;
@@ -48,6 +64,7 @@ export async function PUT(
       description_en: descriptionEn,
       description_ar: descriptionAr,
       price: priceNum,
+      discount_price: discountPriceNum,
       category_slug: categorySlug,
       sku: sku || null,
       stock: stockNum,

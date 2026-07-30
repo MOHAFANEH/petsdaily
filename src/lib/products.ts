@@ -29,6 +29,11 @@ export interface Product {
   slug: string;
   name: LocalizedText;
   price: number;
+  // Optional sale price — null means no discount. Always strictly lower
+  // than `price` when set (enforced in the admin API and by a DB check
+  // constraint); see effectivePrice()/hasDiscount() for how call sites
+  // should use it rather than reaching into this field directly.
+  discountPrice: number | null;
   category: CategorySlug;
   description: LocalizedText;
   sku: string | null;
@@ -54,6 +59,7 @@ interface ProductRow {
   description_en: string;
   description_ar: string;
   price: number;
+  discount_price: number | null;
   category_slug: string;
   sku: string | null;
   stock: number;
@@ -77,6 +83,7 @@ function mapProduct(row: ProductRow): Product {
     slug: row.slug,
     name: { en: row.name_en, ar: row.name_ar },
     price: Number(row.price),
+    discountPrice: row.discount_price === null ? null : Number(row.discount_price),
     category: row.category_slug,
     description: { en: row.description_en, ar: row.description_ar },
     sku: row.sku,
@@ -98,7 +105,7 @@ export async function getCategories(supabase: SupabaseClient): Promise<Category[
 }
 
 const PRODUCT_COLUMNS =
-  "id, slug, name_en, name_ar, description_en, description_ar, price, category_slug, sku, stock, low_stock_threshold, image_url, is_active";
+  "id, slug, name_en, name_ar, description_en, description_ar, price, discount_price, category_slug, sku, stock, low_stock_threshold, image_url, is_active";
 
 // Storefront pages call this with no args and only ever see active
 // products. The admin panel passes includeInactive so hidden products still
@@ -136,6 +143,19 @@ export function getProductsByCategory(products: Product[], slug: CategorySlug): 
 
 export function getProduct(products: Product[], slug: string): Product | undefined {
   return products.find((product) => product.slug === slug);
+}
+
+// The price actually charged. Every cart/checkout/total calculation must
+// go through this — never read `product.price` directly for money math —
+// so a discount can never silently get missed in one spot while applied in
+// another. hasDiscount() is for display only (whether to render the
+// strikethrough), not for pricing logic.
+export function effectivePrice(product: Pick<Product, "price" | "discountPrice">): number {
+  return product.discountPrice ?? product.price;
+}
+
+export function hasDiscount(product: Pick<Product, "price" | "discountPrice">): boolean {
+  return product.discountPrice !== null && product.discountPrice < product.price;
 }
 
 // "You might also like" on the product detail page. `products` is already
