@@ -3,6 +3,7 @@ import { getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { CartView } from "@/components/CartView";
 import { getProducts } from "@/lib/products";
+import { getSiteSettings } from "@/lib/site-settings";
 import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata({
@@ -26,7 +27,7 @@ export default async function CartPage({
 
   const dict = await getDictionary(locale);
   const supabase = await createClient();
-  const products = await getProducts(supabase);
+  const [products, settings] = await Promise.all([getProducts(supabase), getSiteSettings(supabase)]);
 
-  return <CartView locale={locale} dict={dict} products={products} />;
+  return <CartView locale={locale} dict={dict} products={products} settings={settings} />;
 }

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { dirForLocale, getDictionary, isLocale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
-import { getCategories, getCategory, getProduct, getProducts } from "@/lib/products";
+import { getCategories, getCategory, getProduct, getProducts, getRelatedProducts } from "@/lib/products";
 import { createClient } from "@/lib/supabase/server";
 import { ProductAddToCart } from "@/components/ProductAddToCart";
+import { ProductCard } from "@/components/ProductCard";
 
 // DB-backed and admin-editable now — rendered dynamically, no
 // generateStaticParams (a product the admin just added is visible right
@@ -46,6 +47,7 @@ export default async function ProductPage({
   if (!product) notFound();
 
   const category = getCategory(categories, product.category);
+  const relatedProducts = getRelatedProducts(products, product);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
@@ -101,6 +103,25 @@ export default async function ProductPage({
           />
         </div>
       </div>
+
+      {relatedProducts.length > 0 && (
+        <div className="mt-16">
+          <h2 className="font-display text-2xl font-bold text-pine">{dict.product.related}</h2>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {relatedProducts.map((related) => (
+              <ProductCard
+                key={related.id}
+                locale={locale}
+                product={related}
+                currency={dict.featured.currency}
+                addToCartLabel={dict.featured.addToCart}
+                addedLabel={dict.product.added}
+                soldOutLabel={dict.product.soldOut}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

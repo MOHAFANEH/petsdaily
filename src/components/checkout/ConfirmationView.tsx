@@ -3,19 +3,24 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { BlobCard } from "@/components/BlobCard";
 
 interface OrderRow {
   id: string;
+  user_id: string | null;
+  guest_email: string | null;
   items: {
-    name: { en: string; ar: string };
+    name: { en: string; ar: string } | string;
     price: number;
     quantity: number;
     productSlug: string;
   }[];
   subtotal: number;
+  delivery_fee: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  total: number;
   currency: string;
   payment_method: string;
 }
@@ -27,13 +32,9 @@ export function ConfirmationView({ locale, dict }: { locale: Locale; dict: Dicti
 
   useEffect(() => {
     if (!orderId) return;
-    const supabase = createClient();
-    supabase
-      .from("orders")
-      .select("id, items, subtotal, currency, payment_method")
-      .eq("id", orderId)
-      .single()
-      .then(({ data }) => setOrder(data ?? null));
+    fetch(`/api/orders/${orderId}/confirmation`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setOrder(data?.order ?? null));
   }, [orderId]);
 
   if (!orderId || order === null) {
@@ -49,6 +50,7 @@ export function ConfirmationView({ locale, dict }: { locale: Locale; dict: Dicti
   const methodLabel =
     dict.checkout.methods[order.payment_method as keyof typeof dict.checkout.methods] ??
     order.payment_method;
+  const currency = dict.featured.currency;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
@@ -72,22 +74,62 @@ export function ConfirmationView({ locale, dict }: { locale: Locale; dict: Dicti
           {order.items.map((item) => (
             <div key={item.productSlug} className="flex justify-between font-body text-sm">
               <span className="text-ink">
-                {item.name[locale]} × {item.quantity}
+                {typeof item.name === "string" ? item.name : item.name[locale]} × {item.quantity}
               </span>
               <span className="font-medium text-ink">
-                {(item.price * item.quantity).toFixed(2)} {dict.featured.currency}
+                {(item.price * item.quantity).toFixed(2)} {currency}
               </span>
             </div>
           ))}
         </div>
 
-        <div className="mt-4 flex justify-between border-t border-pine/10 pt-4 font-display font-bold text-pine">
+        <div className="mt-4 flex flex-col gap-1.5 border-t border-pine/10 pt-4 font-body text-sm">
+          <div className="flex justify-between text-ink/70">
+            <span>{dict.cart.subtotal}</span>
+            <span>
+              {Number(order.subtotal).toFixed(2)} {currency}
+            </span>
+          </div>
+          <div className="flex justify-between text-ink/70">
+            <span>{Number(order.delivery_fee) > 0 ? dict.cart.delivery : dict.cart.freeDelivery}</span>
+            <span>
+              {Number(order.delivery_fee) > 0
+                ? `${Number(order.delivery_fee).toFixed(2)} ${currency}`
+                : dict.cart.freeDelivery}
+            </span>
+          </div>
+          {Number(order.discount_amount) > 0 && (
+            <div className="flex justify-between text-pine">
+              <span>
+                {dict.cart.discount}
+                {order.coupon_code ? ` (${order.coupon_code})` : ""}
+              </span>
+              <span>
+                −{Number(order.discount_amount).toFixed(2)} {currency}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-2 flex justify-between border-t border-pine/10 pt-4 font-display font-bold text-pine">
           <span>{dict.confirmation.total}</span>
           <span>
-            {order.subtotal.toFixed(2)} {dict.featured.currency}
+            {Number(order.total).toFixed(2)} {currency}
           </span>
         </div>
       </BlobCard>
+
+      {order.user_id === null && order.guest_email && (
+        <BlobCard className="mt-4 p-6">
+          <p className="font-body text-sm text-ink/70">{dict.confirmation.createAccountPrompt}</p>
+          <Link
+            href={`/${locale}/signup`}
+            className="mt-4 inline-block rounded-full border border-pine/30 px-6 py-2.5 font-body text-sm font-semibold text-pine transition-colors hover:bg-pine/5"
+          >
+            {dict.confirmation.createAccountButton}
+          </Link>
+        </BlobCard>
+      )}
 
       <Link
         href={`/${locale}/shop`}

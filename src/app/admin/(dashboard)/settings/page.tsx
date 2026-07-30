@@ -9,7 +9,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <div>
-      <h1 className="font-body text-2xl font-bold text-cloud">Social links</h1>
+      <h1 className="font-body text-2xl font-bold text-cloud">Settings</h1>
       <AdminCard className="mt-6">
         <SettingsForm settings={settings} />
       </AdminCard>

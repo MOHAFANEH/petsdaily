@@ -137,3 +137,19 @@ export function getProductsByCategory(products: Product[], slug: CategorySlug): 
 export function getProduct(products: Product[], slug: string): Product | undefined {
   return products.find((product) => product.slug === slug);
 }
+
+// "You might also like" on the product detail page. `products` is already
+// active-only + this-locale-agnostic (storefront callers never pass
+// includeInactive), so no active/hidden filtering needed here — just
+// exclude the current product and anything sold out, prefer the same
+// category, and top up from other categories if that category is thin.
+export function getRelatedProducts(
+  products: Product[],
+  current: Product,
+  limit = 4
+): Product[] {
+  const inStock = products.filter((product) => product.id !== current.id && product.stock > 0);
+  const sameCategory = inStock.filter((product) => product.category === current.category);
+  const others = inStock.filter((product) => product.category !== current.category);
+  return [...sameCategory, ...others].slice(0, limit);
+}

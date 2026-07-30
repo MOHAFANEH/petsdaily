@@ -8,17 +8,21 @@ import { useCart, useCartLinesWithProducts } from "@/lib/cart";
 import { paymentProviders } from "@/lib/payments";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
+import type { SiteSettings } from "@/lib/site-settings";
 import { BlobCard } from "@/components/BlobCard";
 import { AuthField, AuthSubmitButton, AuthError } from "@/components/auth/AuthCard";
+import { OrderSummaryExtras, type OrderSummaryTotals } from "@/components/checkout/OrderSummaryExtras";
 
 export function CheckoutForm({
   locale,
   dict,
   products,
+  settings,
 }: {
   locale: Locale;
   dict: Dictionary;
   products: Product[];
+  settings: SiteSettings;
 }) {
   const router = useRouter();
   const t = dict.checkout;
@@ -26,10 +30,12 @@ export function CheckoutForm({
   const [sessionState, setSessionState] = useState<"loading" | "guest" | "authed">(
     "loading"
   );
-  const { clear } = useCart();
+  const { lines: cartLines, clear } = useCart();
   const lines = useCartLinesWithProducts(locale, products);
   const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0);
+  const [totals, setTotals] = useState<OrderSummaryTotals | null>(null);
 
+  const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -57,7 +63,15 @@ export function CheckoutForm({
       body: JSON.stringify({
         paymentMethod,
         simulateFailure,
-        delivery: { fullName, phone, address, city },
+        delivery: { fullName, phone, address, city, email: sessionState === "guest" ? email : undefined },
+        // Only meaningful for guest checkout — a logged-in user's cart is
+        // read server-side from cart_items, never from what the client
+        // sends. Still fully re-priced/re-validated server-side either way.
+        guestLines: sessionState === "guest" ? cartLines : undefined,
+        // The server never trusts these — it recomputes subtotal, delivery
+        // fee, and discount from scratch. The coupon code is the only part
+        // of this that's actually load-bearing (which code to re-validate).
+        couponCode: totals?.coupon?.code ?? null,
       }),
     });
 
@@ -70,24 +84,11 @@ export function CheckoutForm({
     }
 
     clear();
-    router.push(`/${locale}/checkout/confirmation?order=${data.orderId}`);
+    const guestParam = sessionState === "guest" ? `&guestEmail=${encodeURIComponent(email)}` : "";
+    router.push(`/${locale}/checkout/confirmation?order=${data.orderId}${guestParam}`);
   };
 
   if (sessionState === "loading") return null;
-
-  if (sessionState === "guest") {
-    return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center sm:px-6">
-        <p className="font-body text-base text-ink/70">{t.loginRequired}</p>
-        <Link
-          href={`/${locale}/login`}
-          className="mt-6 inline-block rounded-full bg-coral-deep px-6 py-3 font-body text-sm font-semibold text-white transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
-        >
-          {t.logInLink}
-        </Link>
-      </div>
-    );
-  }
 
   if (lines.length === 0) {
     return (
@@ -107,12 +108,30 @@ export function CheckoutForm({
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <h1 className="font-display text-3xl font-bold text-pine">{t.title}</h1>
 
+      {sessionState === "guest" && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 font-body text-sm text-ink/70">
+          <span>{t.guestNotice}</span>
+          <Link href={`/${locale}/login`} className="font-semibold text-pine hover:text-coral-deep">
+            {t.logInLink}
+          </Link>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="mt-8 grid gap-8 md:grid-cols-2">
         <div className="flex flex-col gap-6">
           <BlobCard className="flex flex-col gap-4 p-6">
             <h2 className="font-display text-lg font-bold text-pine">
               {t.deliveryDetails}
             </h2>
+            {sessionState === "guest" && (
+              <AuthField
+                label={t.email}
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            )}
             <AuthField
               label={t.fullName}
               required
@@ -190,12 +209,18 @@ export function CheckoutForm({
               </span>
             </div>
           ))}
-          <div className="flex justify-between border-t border-pine/10 pt-3 font-display font-bold text-pine">
-            <span>{dict.cart.subtotal}</span>
-            <span>
+          <div className="flex justify-between border-t border-pine/10 pt-3 font-body text-sm">
+            <span className="text-ink/70">{dict.cart.subtotal}</span>
+            <span className="font-medium text-ink">
               {subtotal.toFixed(2)} {dict.featured.currency}
             </span>
           </div>
+          <OrderSummaryExtras
+            subtotal={subtotal}
+            dict={dict}
+            settings={settings}
+            onTotalsChange={setTotals}
+          />
 
           <AuthError message={error} />
           <AuthSubmitButton disabled={submitting}>

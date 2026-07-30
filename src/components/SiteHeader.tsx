@@ -37,6 +37,9 @@ export function SiteHeader({
           <Link className="hover:text-coral-deep" href={`/${locale}/account`}>
             {dict.nav.account}
           </Link>
+          <Link className="hover:text-coral-deep" href={`/${locale}/orders`}>
+            {dict.orders.title}
+          </Link>
         </nav>
 
         <div className="flex items-center gap-3">

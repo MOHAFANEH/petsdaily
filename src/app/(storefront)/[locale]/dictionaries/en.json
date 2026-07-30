@@ -37,7 +37,8 @@
     "addToCart": "Add to cart",
     "added": "Added",
     "description": "Description",
-    "soldOut": "Sold out"
+    "soldOut": "Sold out",
+    "related": "You might also like"
   },
   "cart": {
     "title": "Your cart",
@@ -45,13 +46,30 @@
     "continueShopping": "Continue shopping",
     "remove": "Remove",
     "subtotal": "Subtotal",
-    "checkout": "Checkout"
+    "checkout": "Checkout",
+    "delivery": "Delivery",
+    "freeDelivery": "Free delivery",
+    "addMoreForFreeDelivery": "Add {amount} more to get free delivery",
+    "total": "Total",
+    "couponLabel": "Coupon code",
+    "couponPlaceholder": "Enter code",
+    "couponApply": "Apply",
+    "couponRemove": "Remove",
+    "couponApplied": "Coupon \"{code}\" applied",
+    "discount": "Discount",
+    "couponInvalid": "That coupon code isn't valid.",
+    "couponExpired": "That coupon has expired.",
+    "couponLimitReached": "That coupon has reached its usage limit.",
+    "couponInactive": "That coupon is no longer active.",
+    "couponError": "Couldn't apply that coupon. Please try again."
   },
   "checkout": {
     "title": "Checkout",
     "loginRequired": "Please log in to check out.",
     "logInLink": "Log in",
     "deliveryDetails": "Delivery details",
+    "email": "Email",
+    "guestNotice": "Checking out as a guest — you can create an account afterward to track this order.",
     "fullName": "Full name",
     "phone": "Phone number",
     "address": "Street address",
@@ -77,7 +95,9 @@
     "paidWith": "Paid with",
     "total": "Total",
     "continueShopping": "Continue shopping",
-    "notFound": "We couldn't find that order."
+    "notFound": "We couldn't find that order.",
+    "createAccountPrompt": "Want to track this order? Create an account with the same email.",
+    "createAccountButton": "Create an account"
   },
   "account": {
     "title": "Your account",
@@ -94,6 +114,24 @@
     "age55plus": "55+",
     "save": "Save",
     "saved": "Saved."
+  },
+  "orders": {
+    "title": "Your orders",
+    "empty": "You haven't placed any orders yet.",
+    "loginRequired": "Please log in to view your orders.",
+    "placedOn": "Placed on",
+    "status": {
+      "pending": "Pending",
+      "processing": "Processing",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "cancelButton": "Cancel order",
+    "cancelConfirm": "Cancel this order? This cannot be undone.",
+    "cancelSuccess": "Order cancelled.",
+    "cancelError": "Couldn't cancel this order. Please try again.",
+    "cancelWindowMinutes": "You can cancel this order for {minutes} more minute(s)."
   },
   "footer": {
     "about": "PetsDaily is Amman's favorite pet food, accessories, and grooming shop — now online.",

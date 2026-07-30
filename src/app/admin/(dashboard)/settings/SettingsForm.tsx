@@ -3,13 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SiteSettings } from "@/lib/site-settings";
-import { AdminField, AdminButton, AdminError, AdminNotice } from "@/components/admin/AdminUI";
+import {
+  AdminField,
+  AdminSelect,
+  AdminButton,
+  AdminError,
+  AdminNotice,
+} from "@/components/admin/AdminUI";
 
 export function SettingsForm({ settings }: { settings: SiteSettings }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deliveryMode, setDeliveryMode] = useState(settings.deliveryMode);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -24,6 +31,10 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       body: JSON.stringify({
         socialInstagramUrl: form.get("socialInstagramUrl"),
         socialFacebookUrl: form.get("socialFacebookUrl"),
+        deliveryMode: form.get("deliveryMode"),
+        deliveryThreshold: form.get("deliveryThreshold"),
+        deliveryFlatFee: form.get("deliveryFlatFee"),
+        orderCancellationWindowMinutes: form.get("orderCancellationWindowMinutes"),
       }),
     });
 
@@ -41,7 +52,11 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
   return (
     <form onSubmit={handleSubmit} className="flex max-w-lg flex-col gap-4">
       <AdminError message={error} />
-      {saved && <AdminNotice message="Saved. The storefront footer now reflects these links." />}
+      {saved && <AdminNotice message="Saved." />}
+
+      <h2 className="font-body text-sm font-semibold uppercase tracking-wide text-cloud/50">
+        Social links
+      </h2>
       <AdminField
         label="Instagram URL"
         name="socialInstagramUrl"
@@ -56,7 +71,69 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         required
         defaultValue={settings.socialFacebookUrl}
       />
-      <AdminButton type="submit" disabled={busy} className="self-start">
+
+      <h2 className="mt-4 font-body text-sm font-semibold uppercase tracking-wide text-cloud/50">
+        Delivery
+      </h2>
+      <AdminSelect
+        label="Delivery mode"
+        name="deliveryMode"
+        value={deliveryMode}
+        onChange={(event) => setDeliveryMode(event.target.value as typeof deliveryMode)}
+      >
+        <option value="always_free">Always free</option>
+        <option value="free_above_threshold">Free above a threshold</option>
+        <option value="flat_fee">Flat fee always</option>
+      </AdminSelect>
+      {deliveryMode === "free_above_threshold" && (
+        <AdminField
+          label="Free-delivery threshold (JOD)"
+          name="deliveryThreshold"
+          type="number"
+          step="0.01"
+          min="0"
+          required
+          defaultValue={settings.deliveryThreshold}
+        />
+      )}
+      {deliveryMode !== "always_free" && (
+        <AdminField
+          label={
+            deliveryMode === "flat_fee"
+              ? "Delivery fee (JOD)"
+              : "Delivery fee below threshold (JOD)"
+          }
+          name="deliveryFlatFee"
+          type="number"
+          step="0.01"
+          min="0"
+          required
+          defaultValue={settings.deliveryFlatFee}
+        />
+      )}
+      {deliveryMode === "always_free" && (
+        // No visible fee field in this mode — still submit the last known
+        // value so the API's required-field check doesn't reject the save.
+        <input type="hidden" name="deliveryFlatFee" value={settings.deliveryFlatFee} />
+      )}
+      {deliveryMode !== "free_above_threshold" && (
+        <input type="hidden" name="deliveryThreshold" value={settings.deliveryThreshold} />
+      )}
+
+      <h2 className="mt-4 font-body text-sm font-semibold uppercase tracking-wide text-cloud/50">
+        Order cancellation
+      </h2>
+      <AdminField
+        label="Customer self-cancellation window (minutes)"
+        name="orderCancellationWindowMinutes"
+        type="number"
+        step="1"
+        min="0"
+        required
+        defaultValue={settings.orderCancellationWindowMinutes}
+      />
+
+      <AdminButton type="submit" disabled={busy} className="mt-2 self-start">
         Save
       </AdminButton>
     </form>

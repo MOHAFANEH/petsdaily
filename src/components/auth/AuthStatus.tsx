@@ -37,14 +37,24 @@ export function AuthStatus({
   useEffect(() => {
     const supabase = createClient();
 
+    // Idempotent and cheap (a no-op update when nothing matches a guest
+    // order), so firing it on every session load — rather than only once
+    // at signup — also catches accounts created before this feature shipped
+    // and any guest order placed between visits.
+    const claimGuestOrders = () => {
+      fetch("/api/auth/claim-guest-orders", { method: "POST" }).catch(() => {});
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIdentity(displayName(session?.user));
+      if (session?.user) claimGuestOrders();
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setIdentity(displayName(session?.user));
+      if (session?.user) claimGuestOrders();
     });
 
     return () => subscription.unsubscribe();

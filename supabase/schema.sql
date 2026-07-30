@@ -370,3 +370,127 @@ insert into public.legal_pages (slug, title_en, title_ar, body_en, body_ar) valu
   E'[ملاحظة: لم تتم كتابة النسخة العربية من شروط الخدمة بعد. يرجى إضافة الترجمة العربية الكاملة هنا قبل الإطلاق، وليس ترجمة آلية للنص الإنجليزي.]'
 )
 on conflict (slug) do nothing;
+
+-- ============================================================
+-- Phase 9: order management (admin Orders section)
+-- ============================================================
+
+-- `status` already existed but only ever held 'paid' — a payment flag, not a
+-- fulfilment state. An order row is only ever inserted AFTER a payment
+-- adapter reports success (/api/checkout returns 402 otherwise), so "was it
+-- paid" is implied by the row existing plus payment_ref; repurposing the
+-- column as a fulfilment lifecycle loses nothing.
+--
+-- Migrate legacy rows BEFORE adding the constraint, or the ALTER fails on
+-- the existing 'paid' values.
+update public.orders set status = 'pending' where status = 'paid';
+
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('pending', 'processing', 'shipped', 'delivered', 'cancelled'));
+
+alter table public.orders alter column status set default 'pending';
+
+-- Free-text internal note (e.g. "customer asked for evening delivery").
+-- Admin-only: the customer-facing confirmation page never reads it.
+alter table public.orders add column if not exists admin_note text;
+
+-- Status history, written server-side whenever an admin changes a status so
+-- there's an audit trail of who moved an order and when. Service-role only,
+-- same pattern as admin_notifications — no RLS policies granted at all.
+create table if not exists public.order_status_history (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders (id) on delete cascade,
+  from_status text,
+  to_status text not null,
+  changed_by_email text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists order_status_history_order_idx
+  on public.order_status_history (order_id, created_at desc);
+
+alter table public.order_status_history enable row level security;
+-- No policies — service-role only.
+
+-- ============================================================
+-- Phase 10: delivery fees, coupons, guest checkout, cancellation
+-- ============================================================
+
+-- Delivery fee config + the cancellation window, stored as more
+-- site_settings rows (same public-read/service-role-write table already
+-- used for social links) rather than a bespoke table for three scalars.
+insert into public.site_settings (key, value) values
+  ('delivery_mode', 'always_free'),
+  ('delivery_threshold', '25.00'),
+  ('delivery_flat_fee', '2.00'),
+  ('order_cancellation_window_minutes', '30')
+on conflict (key) do nothing;
+
+-- Coupons. code_lower backs case-insensitive lookup/uniqueness (checkout
+-- validates whatever case the customer typed). No RLS policies at all —
+-- validation and redemption both happen server-side via the service role
+-- (see /api/coupons/apply and /api/checkout), so there's no anon/customer
+-- access path to gate.
+create table if not exists public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  code_lower text generated always as (lower(code)) stored,
+  discount_type text not null check (discount_type in ('percentage', 'fixed')),
+  discount_value numeric(10, 2) not null check (discount_value > 0),
+  expires_at timestamptz,
+  usage_limit integer,
+  redemption_count integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (code_lower)
+);
+
+alter table public.coupons enable row level security;
+-- No policies — service-role only.
+
+-- Orders: delivery fee / discount / final charged total, coupon actually
+-- used (snapshot — a coupon can change or be deleted after the order),
+-- guest checkout (nullable user_id + the email a guest checked out with),
+-- and cancellation bookkeeping. `total` is what was actually charged to the
+-- payment provider; `subtotal` keeps meaning "sum of line items" so
+-- existing dashboard/report math isn't silently redefined by this
+-- migration — call sites are updated in this same change to read `total`
+-- for revenue instead.
+alter table public.orders add column if not exists delivery_fee numeric(10, 2) not null default 0;
+alter table public.orders add column if not exists discount_amount numeric(10, 2) not null default 0;
+alter table public.orders add column if not exists coupon_code text;
+alter table public.orders add column if not exists total numeric(10, 2);
+update public.orders set total = subtotal where total is null;
+alter table public.orders alter column total set not null;
+
+alter table public.orders alter column user_id drop not null;
+alter table public.orders add column if not exists guest_email text;
+alter table public.orders add constraint orders_user_or_guest_check
+  check (user_id is not null or guest_email is not null);
+
+alter table public.orders add column if not exists cancelled_at timestamptz;
+alter table public.orders add column if not exists cancellation_reason text;
+-- 'customer' or an admin's email — who actually cancelled it.
+alter table public.orders add column if not exists cancelled_by text;
+
+-- The existing "Users insert/read their own orders" policies (auth.uid() =
+-- user_id) still work unchanged for the logged-in flow. Guest orders have
+-- no auth.uid() at all, so they're written via the service role from
+-- /api/checkout, same as the stock-decrement/notification writes already
+-- there — no new policy needed for guests.
+--
+-- Customer self-cancellation needs an UPDATE policy that didn't exist
+-- before (customers could only ever insert/read). Scoped tightly: only the
+-- order's own owner, only flipping status to 'cancelled', only while
+-- pending/processing. The time-window check happens in the API route
+-- (reading the configurable minutes from site_settings isn't expressible
+-- here without another round trip), so the route is the real gate — this
+-- policy is a floor, not the only check.
+drop policy if exists "Users cancel their own pending orders" on public.orders;
+create policy "Users cancel their own pending orders"
+  on public.orders
+  for update
+  using (auth.uid() = user_id and status in ('pending', 'processing'))
+  with check (auth.uid() = user_id and status = 'cancelled');

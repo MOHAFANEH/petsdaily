@@ -3,18 +3,22 @@
 import Link from "next/link";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
+import type { SiteSettings } from "@/lib/site-settings";
 import { useCart, useCartLinesWithProducts } from "@/lib/cart";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { BlobCard } from "@/components/BlobCard";
+import { OrderSummaryExtras } from "@/components/checkout/OrderSummaryExtras";
 
 export function CartView({
   locale,
   dict,
   products,
+  settings,
 }: {
   locale: Locale;
   dict: Dictionary;
   products: Product[];
+  settings: SiteSettings;
 }) {
   const { isHydrated, updateQuantity, removeItem } = useCart();
   const lines = useCartLinesWithProducts(locale, products);
@@ -94,6 +98,10 @@ export function CartView({
         <span className="font-display text-2xl font-bold text-pine">
           {subtotal.toFixed(2)} {dict.featured.currency}
         </span>
+      </div>
+
+      <div className="mt-4">
+        <OrderSummaryExtras subtotal={subtotal} dict={dict} settings={settings} />
       </div>
 
       <Link

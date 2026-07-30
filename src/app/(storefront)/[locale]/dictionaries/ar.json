@@ -37,7 +37,8 @@
     "addToCart": "أضف إلى السلة",
     "added": "تمت الإضافة",
     "description": "الوصف",
-    "soldOut": "نفدت الكمية"
+    "soldOut": "نفدت الكمية",
+    "related": "قد يعجبك أيضاً"
   },
   "cart": {
     "title": "سلتك",
@@ -45,13 +46,30 @@
     "continueShopping": "متابعة التسوّق",
     "remove": "إزالة",
     "subtotal": "المجموع",
-    "checkout": "إتمام الشراء"
+    "checkout": "إتمام الشراء",
+    "delivery": "التوصيل",
+    "freeDelivery": "توصيل مجاني",
+    "addMoreForFreeDelivery": "أضف {amount} أخرى للحصول على توصيل مجاني",
+    "total": "الإجمالي",
+    "couponLabel": "كود الخصم",
+    "couponPlaceholder": "أدخل الكود",
+    "couponApply": "تطبيق",
+    "couponRemove": "إزالة",
+    "couponApplied": "تم تطبيق كود \"{code}\"",
+    "discount": "الخصم",
+    "couponInvalid": "كود الخصم غير صالح.",
+    "couponExpired": "انتهت صلاحية كود الخصم هذا.",
+    "couponLimitReached": "وصل كود الخصم هذا إلى الحد الأقصى للاستخدام.",
+    "couponInactive": "كود الخصم هذا لم يعد فعالاً.",
+    "couponError": "تعذّر تطبيق كود الخصم. حاول مرة أخرى."
   },
   "checkout": {
     "title": "إتمام الشراء",
     "loginRequired": "الرجاء تسجيل الدخول لإتمام الشراء.",
     "logInLink": "تسجيل الدخول",
     "deliveryDetails": "تفاصيل التوصيل",
+    "email": "البريد الإلكتروني",
+    "guestNotice": "تسجّل الدخول كضيف — يمكنك إنشاء حساب لاحقاً لتتبّع هذا الطلب.",
     "fullName": "الاسم الكامل",
     "phone": "رقم الهاتف",
     "address": "عنوان الشارع",
@@ -77,7 +95,9 @@
     "paidWith": "الدفع عبر",
     "total": "المجموع",
     "continueShopping": "متابعة التسوّق",
-    "notFound": "لم نتمكن من العثور على هذا الطلب."
+    "notFound": "لم نتمكن من العثور على هذا الطلب.",
+    "createAccountPrompt": "تريد تتبّع هذا الطلب؟ أنشئ حساباً بنفس البريد الإلكتروني.",
+    "createAccountButton": "إنشاء حساب"
   },
   "account": {
     "title": "حسابي",
@@ -94,6 +114,24 @@
     "age55plus": "55+",
     "save": "حفظ",
     "saved": "تم الحفظ."
+  },
+  "orders": {
+    "title": "طلباتك",
+    "empty": "لم تقم بأي طلبات بعد.",
+    "loginRequired": "الرجاء تسجيل الدخول لعرض طلباتك.",
+    "placedOn": "تم الطلب في",
+    "status": {
+      "pending": "قيد الانتظار",
+      "processing": "قيد المعالجة",
+      "shipped": "تم الشحن",
+      "delivered": "تم التوصيل",
+      "cancelled": "ملغى"
+    },
+    "cancelButton": "إلغاء الطلب",
+    "cancelConfirm": "إلغاء هذا الطلب؟ لا يمكن التراجع عن هذا الإجراء.",
+    "cancelSuccess": "تم إلغاء الطلب.",
+    "cancelError": "تعذّر إلغاء الطلب. حاول مرة أخرى.",
+    "cancelWindowMinutes": "يمكنك إلغاء هذا الطلب خلال {minutes} دقيقة أخرى."
   },
   "footer": {
     "about": "PetsDaily هو متجر عمّان المفضل لطعام الحيوانات الأليفة والإكسسوارات والعناية — أصبح الآن أونلاين.",
