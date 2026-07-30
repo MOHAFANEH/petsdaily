@@ -22,13 +22,13 @@ export function PriceTag({
   }
 
   return (
-    <span className={className}>
-      <span className="me-2 text-ink/40 line-through">
+    <div>
+      <div className="text-sm text-ink/50 line-through">
         {product.price.toFixed(2)} {currency}
-      </span>
-      <span className="font-bold text-coral-deep">
+      </div>
+      <div className={`${className} font-bold text-coral-deep`}>
         {product.discountPrice!.toFixed(2)} {currency}
-      </span>
-    </span>
+      </div>
+    </div>
   );
 }
