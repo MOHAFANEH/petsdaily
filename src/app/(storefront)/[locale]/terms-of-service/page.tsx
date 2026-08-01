@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getLegalPage } from "@/lib/legal";
 import { createClient } from "@/lib/supabase/server";
 import { LegalPageView } from "@/components/LegalPageView";
+import { localeAlternates } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
@@ -15,7 +16,7 @@ export async function generateMetadata({
   const supabase = await createClient();
   const page = await getLegalPage(supabase, "terms-of-service");
   if (!page) return {};
-  return { title: `${page.title[locale]} — PetsDaily` };
+  return { title: page.title[locale], alternates: localeAlternates(locale, "/terms-of-service") };
 }
 
 export default async function TermsOfServicePage({

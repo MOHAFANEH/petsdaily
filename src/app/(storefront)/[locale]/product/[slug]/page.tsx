@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ProductAddToCart } from "@/components/ProductAddToCart";
 import { ProductCard } from "@/components/ProductCard";
 import { PriceTag } from "@/components/PriceTag";
+import { effectivePrice } from "@/lib/products";
+import { SITE_URL, buildKeywords, localeAlternates, openGraphDefaults } from "@/lib/seo";
 
 // DB-backed and admin-editable now — rendered dynamically, no
 // generateStaticParams (a product the admin just added is visible right
@@ -23,9 +25,17 @@ export async function generateMetadata({
   const products = await getProducts(supabase);
   const product = getProduct(products, slug);
   if (!product) return {};
+
+  const name = product.name[locale];
+  const description = product.description[locale];
+  const path = `/product/${slug}`;
+
   return {
-    title: `${product.name[locale]} — PetsDaily`,
-    description: product.description[locale],
+    title: name,
+    description,
+    keywords: buildKeywords(locale, [name, `buy ${name} Amman`, `${name} Jordan`]),
+    alternates: localeAlternates(locale, path),
+    openGraph: openGraphDefaults(locale, name, description, path, product.imageUrl ?? undefined),
   };
 }
 
@@ -50,8 +60,31 @@ export default async function ProductPage({
   const category = getCategory(categories, product.category);
   const relatedProducts = getRelatedProducts(products, product);
 
+  // Schema.org Product markup — lets Google show price/availability/rating
+  // widgets directly in search results instead of a plain blue link.
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name[locale],
+    description: product.description[locale],
+    ...(product.imageUrl ? { image: [product.imageUrl] } : {}),
+    ...(product.sku ? { sku: product.sku } : {}),
+    offers: {
+      "@type": "Offer",
+      url: `${SITE_URL}/${locale}/product/${product.slug}`,
+      priceCurrency: "JOD",
+      price: effectivePrice(product).toFixed(2),
+      availability:
+        product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+    },
+  };
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
       <Link
         href={`/${locale}/shop${category ? `/${category.slug}` : ""}`}
         className="font-body text-sm font-semibold text-pine hover:text-coral-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"

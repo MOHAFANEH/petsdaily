@@ -11,6 +11,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/ProductCard";
 import { CategoryChips } from "@/components/CategoryChips";
+import { buildKeywords, localeAlternates, openGraphDefaults } from "@/lib/seo";
 
 // Categories/products are DB-backed and admin-editable now, so this route
 // is rendered dynamically (no generateStaticParams) — a category or product
@@ -28,7 +29,20 @@ export async function generateMetadata({
   if (!isCategorySlug(categories, categorySlug)) return {};
   const category = getCategory(categories, categorySlug);
   if (!category) return {};
-  return { title: `${category.name[locale]} — PetsDaily` };
+
+  const name = category.name[locale];
+  const description =
+    locale === "ar"
+      ? `تسوّق ${name} — توصيل سريع في عمّان والأردن.`
+      : `Shop ${name.toLowerCase()} — fast delivery across Amman and Jordan.`;
+
+  return {
+    title: name,
+    description,
+    keywords: buildKeywords(locale, [name, `${name} Amman`, `${name} Jordan`]),
+    alternates: localeAlternates(locale, `/shop/${categorySlug}`),
+    openGraph: openGraphDefaults(locale, name, description, `/shop/${categorySlug}`),
+  };
 }
 
 export default async function CategoryPage({

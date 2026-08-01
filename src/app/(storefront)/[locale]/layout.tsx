@@ -13,6 +13,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { CartProvider } from "@/lib/cart";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteSettings } from "@/lib/site-settings";
+import { SITE_URL, buildKeywords, localeAlternates, openGraphDefaults } from "@/lib/seo";
 
 const baloo = Baloo_2({
   variable: "--font-baloo",
@@ -48,9 +49,16 @@ export async function generateMetadata({
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const dict = await getDictionary(locale);
+  const title = `PetsDaily — ${dict.hero.title}`;
+
   return {
-    title: `PetsDaily — ${dict.hero.title}`,
+    metadataBase: new URL(SITE_URL),
+    title: { default: title, template: "%s — PetsDaily" },
     description: dict.hero.subtitle,
+    keywords: buildKeywords(locale),
+    alternates: localeAlternates(locale, "/"),
+    openGraph: openGraphDefaults(locale, title, dict.hero.subtitle, "/"),
+    twitter: { card: "summary_large_image", title, description: dict.hero.subtitle },
   };
 }
 

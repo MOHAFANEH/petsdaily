@@ -14,7 +14,7 @@ export async function generateMetadata({
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const dict = await getDictionary(locale);
-  return { title: `${dict.checkout.title} — PetsDaily` };
+  return { title: dict.checkout.title, robots: { index: false, follow: false } };
 }
 
 export default async function CheckoutPage({

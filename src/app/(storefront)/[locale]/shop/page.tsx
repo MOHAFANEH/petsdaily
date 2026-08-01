@@ -6,16 +6,34 @@ import { createClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/ProductCard";
 import { CategoryChips } from "@/components/CategoryChips";
 import { SearchBar } from "@/components/SearchBar";
+import { buildKeywords, localeAlternates, openGraphDefaults } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
+  const { q } = await searchParams;
   const dict = await getDictionary(locale);
-  return { title: `${dict.shop.title} — PetsDaily` };
+
+  // A search-results URL (?q=...) is thin, per-query content that
+  // shouldn't compete with the canonical /shop listing in search results —
+  // noindex it, same as the cart/checkout/account pages.
+  if (q?.trim()) {
+    return { title: `"${q}" — ${dict.shop.title}`, robots: { index: false, follow: true } };
+  }
+
+  return {
+    title: dict.shop.title,
+    description: dict.shop.subtitle,
+    keywords: buildKeywords(locale, ["shop pet supplies online", "buy cat food online Jordan"]),
+    alternates: localeAlternates(locale, "/shop"),
+    openGraph: openGraphDefaults(locale, dict.shop.title, dict.shop.subtitle, "/shop"),
+  };
 }
 
 export default async function ShopPage({
