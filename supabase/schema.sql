@@ -510,3 +510,15 @@ alter table public.products add column if not exists discount_price numeric(10, 
 alter table public.products drop constraint if exists products_discount_price_check;
 alter table public.products add constraint products_discount_price_check
   check (discount_price is null or discount_price < price);
+
+-- ============================================================
+-- Mandatory post-signup profile step (name, gender, age range)
+-- ============================================================
+-- Nullable at the DB level — enforcement that these are required lives in
+-- the /complete-profile flow (redirected to right after signup), not here.
+alter table public.customer_profiles add column if not exists full_name text;
+alter table public.customer_profiles add column if not exists gender text;
+
+alter table public.customer_profiles drop constraint if exists customer_profiles_gender_check;
+alter table public.customer_profiles add constraint customer_profiles_gender_check
+  check (gender is null or gender in ('male', 'female'));

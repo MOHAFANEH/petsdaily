@@ -9,15 +9,7 @@ import {
   AuthSubmitButton,
   AuthNotice,
 } from "@/components/auth/AuthCard";
-
-const AGE_RANGES = [
-  "under_18",
-  "18_24",
-  "25_34",
-  "35_44",
-  "45_54",
-  "55_plus",
-] as const;
+import { AGE_RANGES, ageRangeLabel } from "@/lib/age-ranges";
 
 export function AccountForm({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const t = dict.account;
@@ -43,15 +35,7 @@ export function AccountForm({ locale, dict }: { locale: Locale; dict: Dictionary
     });
   }, []);
 
-  const rangeLabel = (value: string) =>
-    ({
-      under_18: t.under18,
-      "18_24": t.age18to24,
-      "25_34": t.age25to34,
-      "35_44": t.age35to44,
-      "45_54": t.age45to54,
-      "55_plus": t.age55plus,
-    })[value] ?? value;
+  const rangeLabel = (value: string) => ageRangeLabel(t, value);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -115,6 +115,18 @@
     "save": "Save",
     "saved": "Saved."
   },
+  "completeProfile": {
+    "title": "Tell us a bit about you",
+    "subtitle": "Just a few details before you start shopping.",
+    "name": "Full name",
+    "gender": "Gender",
+    "male": "Male",
+    "female": "Female",
+    "ageRange": "Age range",
+    "selectAgeRange": "Select an age range",
+    "continue": "Continue",
+    "error": "Couldn't save your details. Please try again."
+  },
   "orders": {
     "title": "Your orders",
     "empty": "You haven't placed any orders yet.",

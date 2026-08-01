@@ -19,7 +19,7 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
   const router = useRouter();
   const t = dict.auth.signup;
 
-  const [mode, setMode] = useState<"email" | "phone">("email");
+  const [mode, setMode] = useState<"email" | "phone">("phone");
   const [step, setStep] = useState<"details" | "verify">("details");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -124,7 +124,7 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
         setError(t.error);
         return;
       }
-      router.push(`/${locale}`);
+      router.push(`/${locale}/complete-profile`);
       router.refresh();
       return;
     }
@@ -158,7 +158,7 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
       setError(t.error);
       return;
     }
-    router.push(`/${locale}`);
+    router.push(`/${locale}/complete-profile`);
     router.refresh();
   };
 
