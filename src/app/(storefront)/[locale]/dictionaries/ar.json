@@ -29,7 +29,11 @@
     "title": "تسوّق كل المنتجات",
     "subtitle": "كل ما يحتاجه القط والكلب، في مكان واحد.",
     "allCategories": "كل المنتجات",
-    "empty": "لا توجد منتجات في هذه الفئة بعد."
+    "empty": "لا توجد منتجات في هذه الفئة بعد.",
+    "search": "بحث",
+    "searchPlaceholder": "ابحث عن منتجات…",
+    "searchResults": "{count} نتيجة لـ \"{query}\"",
+    "searchEmpty": "لا توجد منتجات مطابقة لـ \"{query}\"."
   },
   "product": {
     "backToShop": "العودة إلى المتجر",

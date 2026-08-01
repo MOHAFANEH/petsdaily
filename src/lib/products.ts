@@ -145,6 +145,21 @@ export function getProduct(products: Product[], slug: string): Product | undefin
   return products.find((product) => product.slug === slug);
 }
 
+// Matches against both locales' name/description regardless of which
+// locale the storefront is currently rendered in — a customer searching in
+// English should still find "طعام" if they happen to type an Arabic word,
+// and vice versa, since product names in this catalog aren't translations
+// of unrelated concepts.
+export function filterProductsByQuery(products: Product[], query: string): Product[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return products;
+  return products.filter((product) =>
+    [product.name.en, product.name.ar, product.description.en, product.description.ar].some((text) =>
+      text.toLowerCase().includes(q)
+    )
+  );
+}
+
 // The price actually charged. Every cart/checkout/total calculation must
 // go through this — never read `product.price` directly for money math —
 // so a discount can never silently get missed in one spot while applied in

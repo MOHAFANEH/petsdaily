@@ -29,7 +29,11 @@
     "title": "Shop all products",
     "subtitle": "Everything for cats and dogs, in one place.",
     "allCategories": "All products",
-    "empty": "No products in this category yet."
+    "empty": "No products in this category yet.",
+    "search": "Search",
+    "searchPlaceholder": "Search products…",
+    "searchResults": "{count} result(s) for \"{query}\"",
+    "searchEmpty": "No products match \"{query}\"."
   },
   "product": {
     "backToShop": "Back to shop",
