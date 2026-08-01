@@ -7,7 +7,9 @@ export default async function AdminCouponsPage() {
   const supabase = createAdminClient();
   const { data } = await supabase
     .from("coupons")
-    .select("id, code, discount_type, discount_value, expires_at, usage_limit, redemption_count, is_active")
+    .select(
+      "id, code, discount_type, discount_value, expires_at, usage_limit, redemption_count, is_active, eligibility, inactive_days"
+    )
     .order("created_at", { ascending: false });
 
   const coupons = (data ?? []) as CouponRow[];

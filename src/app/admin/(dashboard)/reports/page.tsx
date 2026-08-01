@@ -4,15 +4,36 @@ import { AdminCard, AdminButton } from "@/components/admin/AdminUI";
 import { ReengageButton } from "./ReengageButton";
 import { CsvExportButton } from "@/components/admin/CsvExportButton";
 
+const GENDER_LABELS: Record<string, string> = { male: "Male", female: "Female" };
+const AGE_RANGE_LABELS: Record<string, string> = {
+  under_18: "Under 18",
+  "18_24": "18–24",
+  "25_34": "25–34",
+  "35_44": "35–44",
+  "45_54": "45–54",
+  "55_plus": "55+",
+};
+
 export default async function AdminReportsPage() {
   const supabase = createAdminClient();
 
-  const [{ data: cartRows }, { data: orderRows }, { data: { users } }, { data: adminRows }] = await Promise.all([
+  const [
+    { data: cartRows },
+    { data: orderRows },
+    { data: { users } },
+    { data: adminRows },
+    { data: profileRows },
+    { data: activeCoupons },
+  ] = await Promise.all([
     supabase.from("cart_items").select("user_id"),
     supabase.from("orders").select("user_id, guest_email, total, created_at"),
     supabase.auth.admin.listUsers({ perPage: 1000 }),
     supabase.from("admin_users").select("user_id"),
+    supabase.from("customer_profiles").select("user_id, full_name, gender, age_range"),
+    supabase.from("coupons").select("code").eq("is_active", true).order("code"),
   ]);
+  const profilesByUserId = new Map((profileRows ?? []).map((row) => [row.user_id, row]));
+  const couponCodes = (activeCoupons ?? []).map((c) => c.code);
 
   // Guest orders (user_id null) are deliberately excluded from every
   // registered-customer stat below — grouped separately here instead of
@@ -52,6 +73,20 @@ export default async function AdminReportsPage() {
 
   const identifier = (user: { email?: string | null; phone?: string | null; id: string }) =>
     user.email || user.phone || user.id;
+
+  const enrich = (user: { id: string; email?: string | null; phone?: string | null }) => {
+    const profile = profilesByUserId.get(user.id);
+    return {
+      id: user.id,
+      customer: identifier(user),
+      email: user.email || "—",
+      phone: user.phone || "—",
+      gender: profile?.gender ? GENDER_LABELS[profile.gender] ?? profile.gender : "—",
+      ageRange: profile?.age_range ? AGE_RANGE_LABELS[profile.age_range] ?? profile.age_range : "—",
+    };
+  };
+  const abandonedCartRows = abandonedCartUsers.map(enrich);
+  const noOrderRows = noOrderUsers.map(enrich);
 
   return (
     <div>
@@ -125,7 +160,13 @@ export default async function AdminReportsPage() {
             </p>
           </div>
           <CsvExportButton
-            rows={abandonedCartUsers.map((user) => ({ Customer: identifier(user) }))}
+            rows={abandonedCartRows.map((row) => ({
+              Customer: row.customer,
+              Email: row.email,
+              Phone: row.phone,
+              Gender: row.gender,
+              "Age range": row.ageRange,
+            }))}
             filename="abandoned-carts.csv"
           />
         </div>
@@ -133,14 +174,29 @@ export default async function AdminReportsPage() {
           <thead>
             <tr className="border-b border-cloud/10 text-cloud/60">
               <th className="py-2 text-start">Customer</th>
+              <th className="py-2 text-start">Email</th>
+              <th className="py-2 text-start">Phone</th>
+              <th className="py-2 text-start">Gender</th>
+              <th className="py-2 text-start">Age range</th>
             </tr>
           </thead>
           <tbody>
-            {abandonedCartUsers.map((user) => (
-              <tr key={user.id} className="border-b border-cloud/5">
-                <td className="py-2">{identifier(user)}</td>
+            {abandonedCartRows.map((row) => (
+              <tr key={row.id} className="border-b border-cloud/5">
+                <td className="py-2">{row.customer}</td>
+                <td className="py-2">{row.email}</td>
+                <td className="py-2">{row.phone}</td>
+                <td className="py-2">{row.gender}</td>
+                <td className="py-2">{row.ageRange}</td>
               </tr>
             ))}
+            {abandonedCartRows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-2 text-cloud/60">
+                  No abandoned carts right now.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         <div className="mt-4">
@@ -148,6 +204,7 @@ export default async function AdminReportsPage() {
             userIds={abandonedCartUsers.map((u) => u.id)}
             reason="abandoned_cart"
             label={`Send mock re-engagement email to all (${abandonedCartUsers.length})`}
+            couponCodes={couponCodes}
           />
         </div>
       </AdminCard>
@@ -161,7 +218,13 @@ export default async function AdminReportsPage() {
             </p>
           </div>
           <CsvExportButton
-            rows={noOrderUsers.map((user) => ({ Customer: identifier(user) }))}
+            rows={noOrderRows.map((row) => ({
+              Customer: row.customer,
+              Email: row.email,
+              Phone: row.phone,
+              Gender: row.gender,
+              "Age range": row.ageRange,
+            }))}
             filename="no-orders.csv"
           />
         </div>
@@ -169,14 +232,29 @@ export default async function AdminReportsPage() {
           <thead>
             <tr className="border-b border-cloud/10 text-cloud/60">
               <th className="py-2 text-start">Customer</th>
+              <th className="py-2 text-start">Email</th>
+              <th className="py-2 text-start">Phone</th>
+              <th className="py-2 text-start">Gender</th>
+              <th className="py-2 text-start">Age range</th>
             </tr>
           </thead>
           <tbody>
-            {noOrderUsers.map((user) => (
-              <tr key={user.id} className="border-b border-cloud/5">
-                <td className="py-2">{identifier(user)}</td>
+            {noOrderRows.map((row) => (
+              <tr key={row.id} className="border-b border-cloud/5">
+                <td className="py-2">{row.customer}</td>
+                <td className="py-2">{row.email}</td>
+                <td className="py-2">{row.phone}</td>
+                <td className="py-2">{row.gender}</td>
+                <td className="py-2">{row.ageRange}</td>
               </tr>
             ))}
+            {noOrderRows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-2 text-cloud/60">
+                  Every signed-up customer has placed at least one order.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         <div className="mt-4">

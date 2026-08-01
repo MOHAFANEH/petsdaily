@@ -11,6 +11,7 @@ const COUPON_ERROR_KEYS: Record<string, keyof Dictionary["cart"]> = {
   inactive: "couponInactive",
   expired: "couponExpired",
   limit_reached: "couponLimitReached",
+  not_eligible: "couponNotEligible",
 };
 
 export interface OrderSummaryTotals {

@@ -6,7 +6,7 @@ import { effectivePrice, getProduct, getProducts } from "@/lib/products";
 import { getPaymentProvider, isPaymentProviderId, type PaymentProviderId } from "@/lib/payments";
 import { getSiteSettings } from "@/lib/site-settings";
 import { calculateDelivery } from "@/lib/delivery";
-import { lookupCoupon } from "@/lib/coupons";
+import { lookupCoupon, type CouponIdentity } from "@/lib/coupons";
 
 interface CheckoutBody {
   paymentMethod: string;
@@ -83,7 +83,8 @@ export async function POST(request: NextRequest) {
   const { discountAmount, appliedCouponCode, couponError } = await resolveCoupon(
     admin,
     couponCode,
-    subtotal
+    subtotal,
+    { userId: user.id }
   );
   if (couponError) return NextResponse.json({ error: couponError }, { status: 400 });
 
@@ -194,7 +195,8 @@ async function handleGuestCheckout(
   const { discountAmount, appliedCouponCode, couponError } = await resolveCoupon(
     admin,
     couponCode,
-    subtotal
+    subtotal,
+    { guestEmail: delivery.email }
   );
   if (couponError) return NextResponse.json({ error: couponError }, { status: 400 });
 
@@ -283,17 +285,19 @@ function buildItems(
 async function resolveCoupon(
   admin: ReturnType<typeof createAdminClient>,
   couponCode: string | null | undefined,
-  subtotal: number
+  subtotal: number,
+  identity: CouponIdentity
 ) {
   if (!couponCode) return { discountAmount: 0, appliedCouponCode: null, couponError: null };
 
-  const result = await lookupCoupon(admin, couponCode, subtotal);
+  const result = await lookupCoupon(admin, couponCode, subtotal, identity);
   if (!result.ok) {
     const messages: Record<string, string> = {
       not_found: "That coupon code isn't valid.",
       inactive: "That coupon is no longer active.",
       expired: "That coupon has expired.",
       limit_reached: "That coupon has reached its usage limit.",
+      not_eligible: "That coupon isn't available for your account.",
     };
     return { discountAmount: 0, appliedCouponCode: null, couponError: messages[result.reason] };
   }

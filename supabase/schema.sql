@@ -522,3 +522,22 @@ alter table public.customer_profiles add column if not exists gender text;
 alter table public.customer_profiles drop constraint if exists customer_profiles_gender_check;
 alter table public.customer_profiles add constraint customer_profiles_gender_check
   check (gender is null or gender in ('male', 'female'));
+
+-- ============================================================
+-- Segment-targeted coupon eligibility
+-- ============================================================
+-- 'anyone' (default, existing behaviour) | 'first_order' (only customers/
+-- guests with zero prior orders) | 'inactive' (no order in the last
+-- inactive_days days — a customer who has never ordered also counts as
+-- inactive). Enforced server-side in src/lib/coupons.ts at both preview
+-- (/api/coupons/apply) and redemption (/api/checkout) time — never trust a
+-- client-reported "I qualify".
+alter table public.coupons add column if not exists eligibility text not null default 'anyone';
+alter table public.coupons drop constraint if exists coupons_eligibility_check;
+alter table public.coupons add constraint coupons_eligibility_check
+  check (eligibility in ('anyone', 'first_order', 'inactive'));
+
+alter table public.coupons add column if not exists inactive_days integer;
+alter table public.coupons drop constraint if exists coupons_inactive_days_check;
+alter table public.coupons add constraint coupons_inactive_days_check
+  check (inactive_days is null or inactive_days > 0);

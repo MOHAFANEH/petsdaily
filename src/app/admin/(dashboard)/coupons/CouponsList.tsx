@@ -6,6 +6,12 @@ import type { CouponRow } from "@/lib/coupons";
 import { AdminButton } from "@/components/admin/AdminUI";
 import { CouponForm } from "./CouponForm";
 
+const ELIGIBILITY_LABELS: Record<CouponRow["eligibility"], string> = {
+  anyone: "Anyone",
+  first_order: "First order only",
+  inactive: "Inactive customers",
+};
+
 export function CouponsList({ coupons }: { coupons: CouponRow[] }) {
   const router = useRouter();
   const [showNew, setShowNew] = useState(false);
@@ -44,6 +50,7 @@ export function CouponsList({ coupons }: { coupons: CouponRow[] }) {
             <th className="py-2 text-start">Discount</th>
             <th className="py-2 text-start">Expires</th>
             <th className="py-2 text-start">Redemptions</th>
+            <th className="py-2 text-start">Eligibility</th>
             <th className="py-2 text-start">Status</th>
             <th className="py-2 text-end">Actions</th>
           </tr>
@@ -52,7 +59,7 @@ export function CouponsList({ coupons }: { coupons: CouponRow[] }) {
           {coupons.map((coupon) =>
             editingId === coupon.id ? (
               <tr key={coupon.id}>
-                <td colSpan={6} className="py-3">
+                <td colSpan={7} className="py-3">
                   <CouponForm coupon={coupon} onDone={() => setEditingId(null)} />
                 </td>
               </tr>
@@ -70,6 +77,12 @@ export function CouponsList({ coupons }: { coupons: CouponRow[] }) {
                 <td className="py-2">
                   {coupon.redemption_count}
                   {coupon.usage_limit !== null ? ` / ${coupon.usage_limit}` : " / ∞"}
+                </td>
+                <td className="py-2">
+                  {ELIGIBILITY_LABELS[coupon.eligibility]}
+                  {coupon.eligibility === "inactive" && coupon.inactive_days
+                    ? ` (${coupon.inactive_days}d)`
+                    : ""}
                 </td>
                 <td className="py-2">
                   <span
@@ -104,7 +117,7 @@ export function CouponsList({ coupons }: { coupons: CouponRow[] }) {
           )}
           {coupons.length === 0 && !showNew && (
             <tr>
-              <td colSpan={6} className="py-3 text-cloud/60">
+              <td colSpan={7} className="py-3 text-cloud/60">
                 No coupons yet.
               </td>
             </tr>

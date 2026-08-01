@@ -61,6 +61,7 @@
     "couponExpired": "That coupon has expired.",
     "couponLimitReached": "That coupon has reached its usage limit.",
     "couponInactive": "That coupon is no longer active.",
+    "couponNotEligible": "That coupon isn't available for your account.",
     "couponError": "Couldn't apply that coupon. Please try again."
   },
   "checkout": {

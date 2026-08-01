@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lookupCoupon } from "@/lib/coupons";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -14,13 +15,26 @@ export async function POST(request: NextRequest) {
   const limited = enforceRateLimit(request, "coupon-apply", 20, 15 * 60_000);
   if (limited) return limited;
 
-  const { code, subtotal } = await request.json();
+  const { code, subtotal, guestEmail } = await request.json();
   if (!code || typeof code !== "string" || typeof subtotal !== "number") {
     return NextResponse.json({ error: "Missing code or subtotal." }, { status: 400 });
   }
 
+  // Preview-time identity: a logged-in customer is known from their session;
+  // a guest is only known if they've already typed an email on the checkout
+  // form (optional — if not yet known, eligibility rules can't be verified
+  // here and fail closed, but /api/checkout always re-checks authoritatively
+  // once the guest email is required).
+  const sessionClient = await createClient();
+  const {
+    data: { user },
+  } = await sessionClient.auth.getUser();
+  const identity = user
+    ? { userId: user.id }
+    : { guestEmail: typeof guestEmail === "string" ? guestEmail : null };
+
   const supabase = createAdminClient();
-  const result = await lookupCoupon(supabase, code, subtotal);
+  const result = await lookupCoupon(supabase, code, subtotal, identity);
 
   if (!result.ok) {
     return NextResponse.json({ error: result.reason }, { status: 400 });

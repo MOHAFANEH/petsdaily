@@ -15,6 +15,7 @@ export function CouponForm({ coupon, onDone }: { coupon?: CouponRow; onDone: () 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isActive, setIsActive] = useState(coupon?.is_active ?? true);
+  const [eligibility, setEligibility] = useState(coupon?.eligibility ?? "anyone");
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -29,6 +30,8 @@ export function CouponForm({ coupon, onDone }: { coupon?: CouponRow; onDone: () 
       expiresAt: form.get("expiresAt") || null,
       usageLimit: form.get("usageLimit") || null,
       isActive,
+      eligibility,
+      inactiveDays: form.get("inactiveDays") || null,
     };
 
     const url = coupon ? `/api/admin/coupons/${coupon.id}` : "/api/admin/coupons";
@@ -84,6 +87,27 @@ export function CouponForm({ coupon, onDone }: { coupon?: CouponRow; onDone: () 
         defaultValue={coupon?.usage_limit ?? ""}
        
       />
+      <AdminSelect
+        label="Eligibility"
+        name="eligibility"
+        value={eligibility}
+        onChange={(e) => setEligibility(e.target.value as typeof eligibility)}
+      >
+        <option value="anyone">Anyone</option>
+        <option value="first_order">First order only</option>
+        <option value="inactive">Inactive customers</option>
+      </AdminSelect>
+      {eligibility === "inactive" && (
+        <AdminField
+          label="No order in (days)"
+          name="inactiveDays"
+          type="number"
+          min="1"
+          step="1"
+          required
+          defaultValue={coupon?.inactive_days ?? 30}
+        />
+      )}
       <label className="flex items-center gap-2 pb-2.5 font-body text-sm text-cloud/80">
         <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
         Active

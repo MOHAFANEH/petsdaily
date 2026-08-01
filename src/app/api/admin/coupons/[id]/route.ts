@@ -11,7 +11,7 @@ export async function PUT(
   const { id } = await params;
 
   const body = await request.json();
-  const { code, discountType, discountValue, expiresAt, usageLimit, isActive } = body;
+  const { code, discountType, discountValue, expiresAt, usageLimit, isActive, eligibility, inactiveDays } = body;
 
   if (!code || typeof code !== "string") {
     return NextResponse.json({ error: "Code is required." }, { status: 400 });
@@ -30,6 +30,16 @@ export async function PUT(
   if (limit !== null && (!Number.isFinite(limit) || limit < 1)) {
     return NextResponse.json({ error: "Invalid usage limit." }, { status: 400 });
   }
+  if (!["anyone", "first_order", "inactive"].includes(eligibility)) {
+    return NextResponse.json({ error: "Invalid eligibility." }, { status: 400 });
+  }
+  let inactiveDaysValue: number | null = null;
+  if (eligibility === "inactive") {
+    inactiveDaysValue = Number(inactiveDays);
+    if (!Number.isFinite(inactiveDaysValue) || inactiveDaysValue < 1) {
+      return NextResponse.json({ error: "Enter how many days of inactivity qualify." }, { status: 400 });
+    }
+  }
 
   const { error } = await guard.supabase
     .from("coupons")
@@ -40,6 +50,8 @@ export async function PUT(
       expires_at: expiresAt || null,
       usage_limit: limit,
       is_active: isActive !== false,
+      eligibility,
+      inactive_days: inactiveDaysValue,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
