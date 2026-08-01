@@ -18,7 +18,7 @@ export function LoginForm({ locale, dict }: { locale: Locale; dict: Dictionary }
   const router = useRouter();
   const t = dict.auth.login;
 
-  const [mode, setMode] = useState<"email" | "phone">("email");
+  const [mode, setMode] = useState<"email" | "phone">("phone");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
