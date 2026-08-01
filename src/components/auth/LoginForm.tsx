@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { normalizeJordanPhone } from "@/lib/phone";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import {
   AuthCard,
@@ -28,10 +29,30 @@ export function LoginForm({ locale, dict }: { locale: Locale; dict: Dictionary }
     setError(null);
     setSubmitting(true);
 
+    if (mode === "phone") {
+      const normalizedPhone = normalizeJordanPhone(identifier);
+      if (!normalizedPhone) {
+        setSubmitting(false);
+        setError(t.invalidPhone);
+        return;
+      }
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        phone: normalizedPhone,
+        password,
+      });
+      setSubmitting(false);
+      if (signInError) {
+        setError(t.error);
+        return;
+      }
+      router.push(`/${locale}`);
+      router.refresh();
+      return;
+    }
+
     const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword(
-      mode === "email" ? { email: identifier, password } : { phone: identifier, password }
-    );
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email: identifier, password });
 
     setSubmitting(false);
     if (signInError) {

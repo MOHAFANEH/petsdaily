@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { requestPhoneOtp } from "@/lib/otp/request-phone-otp";
+import { normalizeJordanPhone } from "@/lib/phone";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import {
   AuthCard,
@@ -46,12 +47,19 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
       return;
     }
 
+    const normalizedPhone = normalizeJordanPhone(identifier);
+    if (!normalizedPhone) {
+      setSubmitting(false);
+      setError(t.invalidPhone);
+      return;
+    }
+
     try {
-      const { devCode: code } = await requestPhoneOtp(identifier);
+      const { devCode: code } = await requestPhoneOtp(normalizedPhone);
       setDevCode(code ?? null);
       setStep("verify");
-    } catch {
-      setError(t.error);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : t.error);
     } finally {
       setSubmitting(false);
     }
@@ -82,11 +90,18 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
       return;
     }
 
+    const normalizedResendPhone = normalizeJordanPhone(identifier);
+    if (!normalizedResendPhone) {
+      setSubmitting(false);
+      setError(t.invalidPhone);
+      return;
+    }
+
     try {
-      const { devCode: code } = await requestPhoneOtp(identifier);
+      const { devCode: code } = await requestPhoneOtp(normalizedResendPhone);
       setDevCode(code ?? null);
-    } catch {
-      setError(t.error);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : t.error);
     } finally {
       setSubmitting(false);
     }
@@ -114,20 +129,28 @@ export function SignupForm({ locale, dict }: { locale: Locale; dict: Dictionary 
       return;
     }
 
+    const normalizedPhone = normalizeJordanPhone(identifier);
+    if (!normalizedPhone) {
+      setSubmitting(false);
+      setError(t.invalidPhone);
+      return;
+    }
+
     const response = await fetch("/api/auth/phone-signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: identifier, code, password }),
+      body: JSON.stringify({ phone: normalizedPhone, code, password }),
     });
 
     if (!response.ok) {
       setSubmitting(false);
-      setError(t.error);
+      const body = await response.json().catch(() => null);
+      setError(body?.error ?? t.error);
       return;
     }
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      phone: identifier,
+      phone: normalizedPhone,
       password,
     });
     setSubmitting(false);

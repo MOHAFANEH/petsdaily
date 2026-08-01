@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { otpProvider } from "@/lib/otp";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { normalizeJordanPhone } from "@/lib/phone";
 
 // Issuing an OTP moved server-side (it used to be an anon-callable RPC from
 // the browser) specifically so it can be rate limited — a limit the client
@@ -19,9 +20,13 @@ export async function POST(request: NextRequest) {
   const ipLimited = enforceRateLimit(request, "otp-request-ip", 5, 15 * 60_000);
   if (ipLimited) return ipLimited;
 
-  const { phone } = await request.json();
-  if (!phone || typeof phone !== "string") {
+  const { phone: rawPhone } = await request.json();
+  if (!rawPhone || typeof rawPhone !== "string") {
     return NextResponse.json({ error: "Missing phone number." }, { status: 400 });
+  }
+  const phone = normalizeJordanPhone(rawPhone);
+  if (!phone) {
+    return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
   }
 
   const phoneLimited = enforceRateLimit(request, "otp-request-phone", 3, 15 * 60_000, phone);

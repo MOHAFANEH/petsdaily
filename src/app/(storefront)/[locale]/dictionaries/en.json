@@ -157,7 +157,8 @@
       "facebook": "Continue with Facebook (demo)",
       "usePhone": "Use phone number instead",
       "useEmail": "Use email instead",
-      "error": "Couldn't log you in. Check your details and try again."
+      "error": "Couldn't log you in. Check your details and try again.",
+      "invalidPhone": "Enter a valid Jordanian phone number, e.g. 07XXXXXXXX."
     },
     "signup": {
       "title": "Create your account",
@@ -177,7 +178,8 @@
       "resendCode": "Resend code",
       "devCodeNotice": "Demo mode (no SMS provider yet) — your code is",
       "success": "Account created — you're now logged in.",
-      "error": "Couldn't create your account. Please try again."
+      "error": "Couldn't create your account. Please try again.",
+      "invalidPhone": "Enter a valid Jordanian phone number, e.g. 07XXXXXXXX."
     },
     "forgotPassword": {
       "title": "Reset your password",

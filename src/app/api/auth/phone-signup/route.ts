@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { normalizeJordanPhone } from "@/lib/phone";
 
 // Verifies the OTP and creates the account in one server-side step (rather
 // than trusting a client-side "already verified" flag), then returns success
@@ -20,10 +21,14 @@ export async function POST(request: NextRequest) {
   const ipLimited = enforceRateLimit(request, "otp-verify-ip", 10, 15 * 60_000);
   if (ipLimited) return ipLimited;
 
-  const { phone, code, password } = await request.json();
+  const { phone: rawPhone, code, password } = await request.json();
 
-  if (!phone || !code || !password) {
+  if (!rawPhone || !code || !password) {
     return NextResponse.json({ error: "Missing phone, code, or password." }, { status: 400 });
+  }
+  const phone = normalizeJordanPhone(rawPhone);
+  if (!phone) {
+    return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
   }
 
   const phoneLimited = enforceRateLimit(request, "otp-verify-phone", 5, 15 * 60_000, phone);
