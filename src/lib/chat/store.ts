@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { productsForSlugs } from "@/lib/chat/products";
 import { imageFolder, type ChatIdentity } from "@/lib/chat/identity";
+import type { ChatUsage } from "@/lib/chat/assistant";
 import {
   CHAT_MAX_IMAGE_BYTES,
   isAllowedImageType,
@@ -39,49 +40,38 @@ const MESSAGE_COLUMNS = "id, role, content, image_paths, product_slugs, created_
 // ---------- ownership ----------
 
 function ownedBy(row: ConversationRow, identity: ChatIdentity): boolean {
-  return identity.kind === "user"
-    ? row.user_id === identity.userId
-    : row.guest_session_id === identity.guestId;
+  return row.user_id === identity.userId;
 }
 
 // Customers read through their own session, so RLS is what scopes the
-// query; guests have no session and go through the service role with an
-// explicit guest_session_id filter.
-async function readerFor(identity: ChatIdentity, admin: SupabaseClient): Promise<SupabaseClient> {
-  return identity.kind === "user" ? await createClient() : admin;
+// query (the chat is for logged-in customers only).
+async function readerFor(): Promise<SupabaseClient> {
+  return await createClient();
 }
 
 export async function findConversation(
-  admin: SupabaseClient,
   identity: ChatIdentity,
   conversationId: string
 ): Promise<ConversationRow | null> {
-  const reader = await readerFor(identity, admin);
+  const reader = await readerFor();
   const { data } = await reader
     .from("chat_conversations")
     .select("id, user_id, guest_session_id")
     .eq("id", conversationId)
     .maybeSingle();
-  // Belt and braces: RLS already hides other users' rows; this also covers
-  // the service-role (guest) path.
+  // Belt and braces: RLS already hides other customers' rows.
   return data && ownedBy(data, identity) ? data : null;
 }
 
-export async function latestConversation(
-  admin: SupabaseClient,
-  identity: ChatIdentity
-): Promise<ConversationRow | null> {
-  const reader = await readerFor(identity, admin);
-  let query = reader
+export async function latestConversation(identity: ChatIdentity): Promise<ConversationRow | null> {
+  const reader = await readerFor();
+  const { data } = await reader
     .from("chat_conversations")
     .select("id, user_id, guest_session_id")
+    .eq("user_id", identity.userId)
     .order("updated_at", { ascending: false })
-    .limit(1);
-  query =
-    identity.kind === "user"
-      ? query.eq("user_id", identity.userId)
-      : query.eq("guest_session_id", identity.guestId);
-  const { data } = await query.maybeSingle();
+    .limit(1)
+    .maybeSingle();
   return data && ownedBy(data, identity) ? data : null;
 }
 
@@ -92,11 +82,7 @@ export async function createConversation(
 ): Promise<ConversationRow> {
   const { data, error } = await admin
     .from("chat_conversations")
-    .insert({
-      user_id: identity.kind === "user" ? identity.userId : null,
-      guest_session_id: identity.kind === "guest" ? identity.guestId : null,
-      locale,
-    })
+    .insert({ user_id: identity.userId, guest_session_id: null, locale })
     .select("id, user_id, guest_session_id")
     .single();
   if (error || !data) throw new Error(`Could not create conversation: ${error?.message}`);
@@ -108,7 +94,13 @@ export async function createConversation(
 export async function insertMessage(
   admin: SupabaseClient,
   conversationId: string,
-  message: { role: "user" | "assistant"; content: string; imagePaths?: string[]; productSlugs?: string[] }
+  message: {
+    role: "user" | "assistant";
+    content: string;
+    imagePaths?: string[];
+    productSlugs?: string[];
+    usage?: ChatUsage;
+  }
 ): Promise<string> {
   const { data, error } = await admin
     .from("chat_messages")
@@ -118,6 +110,7 @@ export async function insertMessage(
       content: message.content,
       image_paths: message.imagePaths ?? [],
       product_slugs: message.productSlugs ?? [],
+      ...(message.usage ? usageColumns(message.usage) : {}),
     })
     .select("id")
     .single();
@@ -127,6 +120,22 @@ export async function insertMessage(
     .update({ updated_at: new Date().toISOString() })
     .eq("id", conversationId);
   return data.id;
+}
+
+function usageColumns(usage: ChatUsage) {
+  return {
+    input_tokens: usage.inputTokens,
+    output_tokens: usage.outputTokens,
+    cache_read_tokens: usage.cacheReadTokens,
+    cache_write_tokens: usage.cacheWriteTokens,
+  };
+}
+
+// For a turn that failed before producing anything to save: the tokens it
+// spent are booked on the customer's message instead.
+export async function recordUsage(admin: SupabaseClient, messageId: string, usage: ChatUsage) {
+  const { error } = await admin.from("chat_messages").update(usageColumns(usage)).eq("id", messageId);
+  if (error) throw new Error(error.message);
 }
 
 async function loadMessageRows(
@@ -175,11 +184,10 @@ async function rowsToHistory(
 // What the widget shows. Caller has already verified ownership.
 export async function historyForDisplay(
   admin: SupabaseClient,
-  identity: ChatIdentity,
   conversationId: string,
   limit = 100
 ): Promise<ChatHistoryMessage[]> {
-  const reader = await readerFor(identity, admin);
+  const reader = await readerFor();
   return rowsToHistory(admin, await loadMessageRows(reader, conversationId, limit));
 }
 

@@ -4,8 +4,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSiteSettings } from "@/lib/site-settings";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { guestCookieHeader, resolveChatIdentity, type ChatIdentity } from "@/lib/chat/identity";
-import { isAssistantConfigured, runAssistantTurn } from "@/lib/chat/assistant";
+import { resolveChatIdentity } from "@/lib/chat/identity";
+import { emptyUsage, isAssistantConfigured, runAssistantTurn } from "@/lib/chat/assistant";
 import {
   countUserMessagesSince,
   createConversation,
@@ -13,6 +13,7 @@ import {
   historyForDisplay,
   historyForModel,
   insertMessage,
+  recordUsage,
   latestConversation,
   signImagePaths,
   startOfAmmanDay,
@@ -34,68 +35,63 @@ export const maxDuration = 60;
 const HOUR_MS = 60 * 60 * 1000;
 const PER_IDENTITY_PER_HOUR = 20;
 // Looser per-IP limit: several customers can share one IP (offices, mobile
-// carrier NAT), but one IP minting fresh guest cookies can't go unlimited.
+// carrier NAT).
 const PER_IP_PER_HOUR = 40;
 
-function withGuestCookie(response: Response, identity: ChatIdentity): Response {
-  if (identity.kind === "guest" && identity.isNew) {
-    response.headers.append("Set-Cookie", guestCookieHeader(identity.guestId));
-  }
+function fail(code: ChatErrorCode, status: number, retryAfter?: number) {
+  const response = NextResponse.json({ error: code }, { status });
+  if (retryAfter) response.headers.set("Retry-After", String(retryAfter));
   return response;
 }
 
-function fail(code: ChatErrorCode, status: number, identity?: ChatIdentity, retryAfter?: number) {
-  const response = NextResponse.json({ error: code }, { status });
-  if (retryAfter) response.headers.set("Retry-After", String(retryAfter));
-  return identity ? withGuestCookie(response, identity) : response;
-}
-
-// GET /api/chat[?conversationId=…] — the caller's conversation (latest one
-// by default) with signed image URLs and live product cards.
+// GET /api/chat[?conversationId=…] — the customer's conversation (latest
+// one by default) with signed image URLs and live product cards. Guests get
+// loginRequired: the assistant is for logged-in customers only.
 export async function GET(request: NextRequest) {
-  const identity = await resolveChatIdentity(request);
   const admin = createAdminClient();
-  const settings = await getSiteSettings(admin);
+  const [identity, settings] = await Promise.all([resolveChatIdentity(), getSiteSettings(admin)]);
   const enabled = settings.aiChatEnabled && isAssistantConfigured();
+
+  if (!identity) {
+    return NextResponse.json({ enabled, loginRequired: true, conversationId: null, messages: [] });
+  }
 
   const requestedId = request.nextUrl.searchParams.get("conversationId");
   const conversation = requestedId
-    ? await findConversation(admin, identity, requestedId)
-    : await latestConversation(admin, identity);
+    ? await findConversation(identity, requestedId)
+    : await latestConversation(identity);
 
-  if (requestedId && !conversation) return fail("not_found", 404, identity);
+  if (requestedId && !conversation) return fail("not_found", 404);
 
-  const messages = conversation ? await historyForDisplay(admin, identity, conversation.id) : [];
-  return withGuestCookie(
-    NextResponse.json({
-      enabled,
-      guest: identity.kind === "guest",
-      conversationId: conversation?.id ?? null,
-      messages,
-    }),
-    identity
-  );
+  const messages = conversation ? await historyForDisplay(admin, conversation.id) : [];
+  return NextResponse.json({
+    enabled,
+    loginRequired: false,
+    conversationId: conversation?.id ?? null,
+    messages,
+  });
 }
 
 // POST /api/chat (multipart): message, locale, conversationId?, images[] —
 // streams the reply back as newline-delimited JSON (see ChatStreamEvent).
 export async function POST(request: NextRequest) {
-  const identity = await resolveChatIdentity(request);
+  const identity = await resolveChatIdentity();
+  if (!identity) return fail("login_required", 401);
   const admin = createAdminClient();
 
   // 1. Kill switch, key present, global daily cap.
   const settings = await getSiteSettings(admin);
-  if (!settings.aiChatEnabled) return fail("disabled", 503, identity);
-  if (!isAssistantConfigured()) return fail("unavailable", 503, identity);
+  if (!settings.aiChatEnabled) return fail("disabled", 503);
+  if (!isAssistantConfigured()) return fail("unavailable", 503);
   const usedToday = await countUserMessagesSince(admin, startOfAmmanDay());
-  if (usedToday >= settings.aiChatDailyCap) return fail("daily_cap", 503, identity);
+  if (usedToday >= settings.aiChatDailyCap) return fail("daily_cap", 503);
 
   // 2. Rate limits, before any parsing or upload work.
   const perIdentity = rateLimit(`chat:${identity.key}`, PER_IDENTITY_PER_HOUR, HOUR_MS);
   const perIp = rateLimit(`chat-ip:${clientIp(request)}`, PER_IP_PER_HOUR, HOUR_MS);
   if (!perIdentity.allowed || !perIp.allowed) {
     const retryAfter = Math.max(perIdentity.retryAfterSeconds, perIp.retryAfterSeconds);
-    return fail("rate_limited", 429, identity, retryAfter);
+    return fail("rate_limited", 429, retryAfter);
   }
 
   // 3. Validate input.
@@ -103,29 +99,29 @@ export async function POST(request: NextRequest) {
   try {
     form = await request.formData();
   } catch {
-    return fail("empty", 400, identity);
+    return fail("empty", 400);
   }
   const text = String(form.get("message") ?? "").trim();
   const locale = form.get("locale") === "ar" ? "ar" : "en";
   const requestedId = form.get("conversationId");
   const files = form.getAll("images").filter((value): value is File => value instanceof File && value.size > 0);
 
-  if (text.length > CHAT_MAX_MESSAGE_CHARS) return fail("too_long", 400, identity);
-  if (files.length > CHAT_MAX_IMAGES) return fail("too_many_images", 400, identity);
-  if (!text && files.length === 0) return fail("empty", 400, identity);
+  if (text.length > CHAT_MAX_MESSAGE_CHARS) return fail("too_long", 400);
+  if (files.length > CHAT_MAX_IMAGES) return fail("too_many_images", 400);
+  if (!text && files.length === 0) return fail("empty", 400);
 
   const images: ValidatedImage[] = [];
   for (const file of files) {
     const result = await validateImage(file);
-    if ("error" in result) return fail(result.error, 400, identity);
+    if ("error" in result) return fail(result.error, 400);
     images.push(result.image);
   }
 
   // 4. Conversation (must be the caller's own) and the stored user message.
   let conversation;
   if (typeof requestedId === "string" && requestedId) {
-    conversation = await findConversation(admin, identity, requestedId);
-    if (!conversation) return fail("not_found", 404, identity);
+    conversation = await findConversation(identity, requestedId);
+    if (!conversation) return fail("not_found", 404);
   } else {
     conversation = await createConversation(admin, identity, locale);
   }
@@ -141,7 +137,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("[chat] saving user message failed", error);
-    return fail("unavailable", 500, identity);
+    return fail("unavailable", 500);
   }
 
   // 5. Build the model input: recent history as text, with this message's
@@ -178,8 +174,9 @@ export async function POST(request: NextRequest) {
       let text = "";
       let productSlugs: string[] = [];
       let failed = false;
+      const usage = emptyUsage();
       try {
-        const result = await runAssistantTurn(admin, history, send, request.signal);
+        const result = await runAssistantTurn(admin, history, send, request.signal, usage);
         text = result.text;
         productSlugs = result.productSlugs;
         if (!result.complete && !text) failed = true;
@@ -194,11 +191,18 @@ export async function POST(request: NextRequest) {
             role: "assistant",
             content: text,
             productSlugs,
+            usage,
           });
           if (!failed) send({ type: "done", messageId });
         } catch (error) {
           console.error("[chat] saving assistant message failed", error);
         }
+      } else if (usage.inputTokens || usage.outputTokens) {
+        // Nothing to show, but tokens were spent: book them on the
+        // customer's message so the admin totals still add up.
+        await recordUsage(admin, userMessageId, usage).catch((error) =>
+          console.error("[chat] recording usage failed", error)
+        );
       }
       if (failed) send({ type: "error", code: "unavailable" });
 
@@ -206,14 +210,11 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  return withGuestCookie(
-    new Response(stream, {
-      headers: {
-        "Content-Type": "application/x-ndjson; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    }),
-    identity
-  );
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

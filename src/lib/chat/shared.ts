@@ -36,6 +36,7 @@ export interface ChatHistoryMessage {
 // friendly sentence (dictionary key chat.errors.<code>).
 export type ChatErrorCode =
   | "disabled"
+  | "login_required"
   | "daily_cap"
   | "rate_limited"
   | "too_long"
@@ -50,6 +51,9 @@ export type ChatErrorCode =
 export type ChatStreamEvent =
   | { type: "start"; conversationId: string; userMessageId: string; imageUrls: string[] }
   | { type: "text"; text: string }
+  // Replaces the reply text shown so far: sent when text the model wrote
+  // right before a product search is dropped (working notes, not the answer).
+  | { type: "reset"; text: string }
   | { type: "products"; products: ChatProduct[] }
   | { type: "done"; messageId: string }
   | { type: "error"; code: ChatErrorCode };
