@@ -10,6 +10,7 @@ import "../../globals.css";
 import { dirForLocale, getDictionary, isLocale, locales } from "@/lib/i18n";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 import { CartProvider } from "@/lib/cart";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteSettings } from "@/lib/site-settings";
@@ -88,6 +89,15 @@ export default async function StorefrontLayout({
           <SiteHeader locale={locale} dict={dict} />
           <main className="flex-1">{children}</main>
           <SiteFooter locale={locale} dict={dict} settings={settings} />
+          {settings.aiChatEnabled && (
+            <ChatWidget
+              locale={locale}
+              strings={dict.chat}
+              currency={dict.featured.currency}
+              addToCartLabel={dict.featured.addToCart}
+              addedLabel={dict.product.added}
+            />
+          )}
         </CartProvider>
       </body>
     </html>

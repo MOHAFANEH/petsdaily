@@ -31,10 +31,13 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
       body: JSON.stringify({
         socialInstagramUrl: form.get("socialInstagramUrl"),
         socialFacebookUrl: form.get("socialFacebookUrl"),
+        socialWhatsappNumber: form.get("socialWhatsappNumber"),
         deliveryMode: form.get("deliveryMode"),
         deliveryThreshold: form.get("deliveryThreshold"),
         deliveryFlatFee: form.get("deliveryFlatFee"),
         orderCancellationWindowMinutes: form.get("orderCancellationWindowMinutes"),
+        aiChatEnabled: form.get("aiChatEnabled") === "on",
+        aiChatDailyCap: form.get("aiChatDailyCap"),
       }),
     });
 
@@ -70,6 +73,12 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         type="url"
         required
         defaultValue={settings.socialFacebookUrl}
+      />
+      <AdminField
+        label="WhatsApp number (e.g. 0791234567, leave blank to hide)"
+        name="socialWhatsappNumber"
+        type="tel"
+        defaultValue={settings.socialWhatsappNumber ? `0${settings.socialWhatsappNumber.slice(3)}` : ""}
       />
 
       <h2 className="mt-4 font-body text-sm font-semibold uppercase tracking-wide text-cloud/50">
@@ -131,6 +140,28 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
         min="0"
         required
         defaultValue={settings.orderCancellationWindowMinutes}
+      />
+
+      <h2 className="mt-4 font-body text-sm font-semibold uppercase tracking-wide text-cloud/50">
+        AI chat assistant
+      </h2>
+      <label className="flex items-center gap-3 font-body text-sm text-cloud/80">
+        <input
+          type="checkbox"
+          name="aiChatEnabled"
+          defaultChecked={settings.aiChatEnabled}
+          className="size-4 accent-marigold"
+        />
+        Assistant enabled on the storefront
+      </label>
+      <AdminField
+        label="Daily message cap (customer messages per day, whole store)"
+        name="aiChatDailyCap"
+        type="number"
+        step="1"
+        min="0"
+        required
+        defaultValue={settings.aiChatDailyCap}
       />
 
       <AdminButton type="submit" disabled={busy} className="mt-2 self-start">
