@@ -212,5 +212,38 @@
       "submit": "Update password",
       "success": "Password updated — you're now logged in."
     }
+  },
+  "chat": {
+    "open": "Ask our pet assistant",
+    "close": "Close chat",
+    "title": "PetsDaily pet assistant",
+    "subtitle": "Dogs & cats: food, grooming, behaviour, health questions",
+    "notice": "AI assistant, not a substitute for a veterinarian. Photos and messages are processed by our AI provider.",
+    "privacyLink": "Privacy policy",
+    "welcome": "Hi! I can help with your dog or cat — feeding, grooming, behaviour, health questions, or finding the right product. You can also attach up to 3 photos.",
+    "placeholder": "Type your question…",
+    "send": "Send",
+    "attach": "Attach photos",
+    "removeImage": "Remove photo",
+    "newChat": "New chat",
+    "thinking": "Thinking…",
+    "you": "You",
+    "assistant": "Assistant",
+    "photoAlt": "Photo you attached",
+    "viewProduct": "View product",
+    "charsLeft": "{count} characters left",
+    "guestNote": "Log in to keep your chats across visits.",
+    "errors": {
+      "disabled": "The assistant is switched off right now. Please try again later, or contact us directly.",
+      "daily_cap": "The assistant has reached today's limit. Please try again tomorrow, or contact us directly.",
+      "rate_limited": "You've sent a lot of messages in a short time. Please wait a bit and try again.",
+      "too_long": "That message is too long. Please keep it under {max} characters.",
+      "too_many_images": "You can attach up to {max} photos per message.",
+      "bad_image_type": "Only JPG, PNG or WebP photos can be attached.",
+      "image_too_large": "Each photo must be 5 MB or smaller.",
+      "empty": "Type a message or attach a photo first.",
+      "not_found": "That conversation couldn't be found. Starting a new chat.",
+      "unavailable": "Sorry, the assistant couldn't reply just now. Please try again in a moment. If your pet seems unwell, contact a vet."
+    }
   }
 }

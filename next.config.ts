@@ -15,9 +15,15 @@ const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL
 // worth the regression risk right now. The directives that block the
 // highest-value attacks (framing, base-tag hijacking, plugin content,
 // off-origin form posts) are strict regardless.
+//
+// 'unsafe-eval' is added in development only: React's dev build uses eval()
+// to rebuild server-component call stacks for the error overlay. Production
+// React never calls eval(), so the deployed policy stays without it.
+const isDev = process.env.NODE_ENV === "development";
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
   "font-src 'self' data:",

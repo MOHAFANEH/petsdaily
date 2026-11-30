@@ -541,3 +541,112 @@ alter table public.coupons add column if not exists inactive_days integer;
 alter table public.coupons drop constraint if exists coupons_inactive_days_check;
 alter table public.coupons add constraint coupons_inactive_days_check
   check (inactive_days is null or inactive_days > 0);
+
+-- ============================================================
+-- AI pet-care chat assistant
+-- ============================================================
+-- One conversation belongs to EITHER a logged-in customer (user_id) OR a
+-- guest browser session (guest_session_id — a random id held in an httpOnly
+-- session cookie, see src/lib/chat/identity.ts). Guests have no Supabase
+-- session, so RLS can't identify them: guest rows are only ever read or
+-- written by /api/chat through the service role, after matching the cookie.
+-- Logged-in customers' history is read through their own session, so the
+-- policies below are what keep one customer out of another's chats.
+create table if not exists public.chat_conversations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users (id) on delete cascade,
+  guest_session_id text,
+  locale text not null default 'en',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint chat_conversations_owner_check
+    check ((user_id is not null) <> (guest_session_id is not null))
+);
+
+create index if not exists chat_conversations_user_idx
+  on public.chat_conversations (user_id, updated_at desc);
+create index if not exists chat_conversations_guest_idx
+  on public.chat_conversations (guest_session_id, updated_at desc);
+create index if not exists chat_conversations_updated_idx
+  on public.chat_conversations (updated_at desc);
+
+-- image_paths are object paths in the private chat-images bucket (never
+-- URLs — those are short-lived signed URLs minted per request).
+-- product_slugs are the products the assistant showed as cards; cards are
+-- re-rendered from the live products table, so price/stock are never stale.
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
+  role text not null check (role in ('user', 'assistant')),
+  content text not null default '',
+  image_paths text[] not null default '{}',
+  product_slugs text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_messages_conversation_idx
+  on public.chat_messages (conversation_id, created_at);
+-- Daily/monthly usage counts and the global daily cap.
+create index if not exists chat_messages_created_idx
+  on public.chat_messages (created_at) where role = 'user';
+
+alter table public.chat_conversations enable row level security;
+alter table public.chat_messages enable row level security;
+
+-- Read-only for customers, and only their own. No insert/update/delete
+-- policies: every write goes through /api/chat with the service role, after
+-- rate limiting, the kill switch and input validation.
+drop policy if exists "Customers read their own chat conversations" on public.chat_conversations;
+create policy "Customers read their own chat conversations"
+  on public.chat_conversations
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "Customers read their own chat messages" on public.chat_messages;
+create policy "Customers read their own chat messages"
+  on public.chat_messages
+  for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.chat_conversations c
+      where c.id = conversation_id and c.user_id = auth.uid()
+    )
+  );
+
+-- PRIVATE bucket for customer chat photos: no public URL ever works. The
+-- server uploads with the service role and hands out 10-minute signed URLs
+-- only after checking the conversation belongs to the caller. Objects live
+-- under '<user uuid>/...' or 'guest/<session id>/...'. The policy lets a
+-- logged-in customer read only their own folder directly; nothing grants
+-- anon access, and no insert/update/delete policy exists at all.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('chat-images', 'chat-images', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Customers read their own chat images" on storage.objects;
+create policy "Customers read their own chat images"
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'chat-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Admin-controlled switches (Admin -> Settings). 'true'/'false' and a
+-- whole number of customer messages per day across the whole store.
+insert into public.site_settings (key, value) values
+  ('ai_chat_enabled', 'true'),
+  ('ai_chat_daily_cap', '500')
+on conflict (key) do nothing;
+
+-- Privacy policy: append an AI chat section to the existing row. Guarded
+-- by the heading text so re-running schema.sql never adds it twice, and it
+-- appends rather than replaces, so anything an admin already edited stays.
+update public.legal_pages
+set body_en = body_en || E'\n\n7. AI Chat Assistant\n\nOur website offers an AI pet-care assistant. When you use it, the messages you type and any photos you attach are sent to our AI provider, [AI PROVIDER NAME, e.g. Anthropic, PBC], to generate a reply. The assistant is not a veterinarian and its answers are not veterinary advice.\n\nWe store your chat messages and photos so you can see your conversation again and so we can review the service for quality and safety. If you are logged in, your chats are linked to your account; if you are a guest, they are linked to your browser session. Photos are kept in private storage and are never publicly accessible.\n\nWe keep chat data for [RETENTION PERIOD, e.g. 12 months], after which it is deleted. You can ask us to delete your chats at any time by contacting [CONTACT EMAIL]. [Describe whether the AI provider retains or uses data for training, per your agreement with them.]\n\n[PLACEHOLDER — have this section reviewed by a lawyer before launch.]',
+    updated_at = now()
+where slug = 'privacy-policy'
+  and body_en not like '%AI Chat Assistant%';
