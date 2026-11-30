@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AddToCartButton } from "@/components/AddToCartButton";
 import { PriceTag } from "@/components/PriceTag";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import {
   CHAT_MAX_IMAGE_BYTES,
   CHAT_MAX_IMAGES,
@@ -35,7 +36,10 @@ type ChatStrings = {
   photoAlt: string;
   viewProduct: string;
   charsLeft: string;
-  guestNote: string;
+  loginTitle: string;
+  loginBody: string;
+  loginButton: string;
+  signupButton: string;
   errors: Record<ChatErrorCode, string>;
 };
 
@@ -89,7 +93,8 @@ export function ChatWidget({
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [enabled, setEnabled] = useState(true);
-  const [isGuest, setIsGuest] = useState(true);
+  // The assistant is for logged-in customers only; guests see a log-in prompt.
+  const [loginRequired, setLoginRequired] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState("");
@@ -120,7 +125,7 @@ export function ChatWidget({
       .then((data) => {
         if (cancelled || !data) return;
         setEnabled(Boolean(data.enabled));
-        setIsGuest(Boolean(data.guest));
+        setLoginRequired(Boolean(data.loginRequired));
         setConversationId(data.conversationId ?? null);
         setMessages((data.messages as ChatHistoryMessage[]).map(fromHistory));
       })
@@ -132,6 +137,36 @@ export function ChatWidget({
       cancelled = true;
     };
   }, [open, loaded]);
+
+  // Logging in or out keeps this component mounted (the layout persists
+  // across navigation), so drop what was loaded and reload on next open:
+  // a fresh login gets their own chat, and a logout on a shared device
+  // doesn't leave the previous customer's conversation on screen.
+  const userIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Supabase also fires SIGNED_IN when the tab regains focus or the
+      // session is refreshed, so only a change of account counts; the
+      // first event (INITIAL_SESSION) just records who is logged in.
+      // Resetting on every SIGNED_IN wiped replies mid-stream.
+      const userId = session?.user?.id ?? null;
+      if (userIdRef.current === undefined || userIdRef.current === userId) {
+        userIdRef.current = userId;
+        return;
+      }
+      userIdRef.current = userId;
+      setLoaded(false);
+      setLoginRequired(false);
+      setConversationId(null);
+      setMessages([]);
+      setInput("");
+      setFormError(null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   // Keep the newest message in view while streaming.
   useEffect(() => {
@@ -239,7 +274,9 @@ export function ChatWidget({
       const res = await fetch("/api/chat", { method: "POST", body });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => null);
-        rollback((data?.error as ChatErrorCode) ?? "unavailable");
+        const code = (data?.error as ChatErrorCode) ?? "unavailable";
+        rollback(code);
+        if (code === "login_required") setLoginRequired(true);
         return;
       }
 
@@ -260,6 +297,9 @@ export function ChatWidget({
             break;
           case "text":
             patchMessage(replyTempId, (m) => ({ ...m, content: m.content + event.text }));
+            break;
+          case "reset":
+            patchMessage(replyTempId, (m) => ({ ...m, content: event.text }));
             break;
           case "products":
             patchMessage(replyTempId, (m) => ({ ...m, products: mergeProducts(m.products, event.products) }));
@@ -299,6 +339,18 @@ export function ChatWidget({
     setConversationId(null);
     setMessages([]);
     setFormError(null);
+  };
+
+  // An add-to-cart click on a chat card is what makes a later order of that
+  // product a chat sale. Fire-and-forget: the cart itself never waits on it.
+  const recordChatAdd = (productSlug: string) => {
+    if (!conversationId) return;
+    void fetch("/api/chat/cart-add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId, productSlug }),
+      keepalive: true,
+    }).catch(() => {});
   };
 
   const remaining = CHAT_MAX_MESSAGE_CHARS - input.length;
@@ -365,6 +417,32 @@ export function ChatWidget({
             </Link>
           </p>
 
+          {loaded && loginRequired ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-6 text-center">
+              <span className="blob-card flex size-16 items-center justify-center bg-marigold text-pine" aria-hidden="true">
+                <PawIcon />
+              </span>
+              <h3 className="font-display text-xl font-bold text-pine">{strings.loginTitle}</h3>
+              <p className="font-body text-sm text-ink/80">{strings.loginBody}</p>
+              <div className="flex w-full flex-col gap-2">
+                <Link
+                  href={`/${locale}/login`}
+                  onClick={() => setOpen(false)}
+                  className="rounded-full bg-pine px-5 py-2.5 font-body text-sm font-semibold text-cloud hover:bg-coral-deep"
+                >
+                  {strings.loginButton}
+                </Link>
+                <Link
+                  href={`/${locale}/signup`}
+                  onClick={() => setOpen(false)}
+                  className="rounded-full border border-pine/30 px-5 py-2.5 font-body text-sm font-semibold text-pine hover:bg-mist"
+                >
+                  {strings.signupButton}
+                </Link>
+              </div>
+            </div>
+          ) : (
+          <>
           <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
             <Bubble role="assistant">
               <p className="whitespace-pre-wrap">{strings.welcome}</p>
@@ -409,6 +487,7 @@ export function ChatWidget({
                         viewLabel={strings.viewProduct}
                         addToCartLabel={addToCartLabel}
                         addedLabel={addedLabel}
+                        onAdd={() => recordChatAdd(product.slug)}
                       />
                     ))}
                   </div>
@@ -504,10 +583,12 @@ export function ChatWidget({
               </button>
             </div>
             <div className="mt-1 flex justify-between gap-2 font-body text-[11px] text-ink/50">
-              <span>{loaded && isGuest ? strings.guestNote : ""}</span>
+              <span />
               {remaining < 200 && <span>{fill(strings.charsLeft, { count: remaining })}</span>}
             </div>
           </form>
+          </>
+          )}
         </section>
       )}
     </>
@@ -566,6 +647,7 @@ function ChatProductCard({
   viewLabel,
   addToCartLabel,
   addedLabel,
+  onAdd,
 }: {
   product: ChatProduct;
   locale: "en" | "ar";
@@ -573,6 +655,7 @@ function ChatProductCard({
   viewLabel: string;
   addToCartLabel: string;
   addedLabel: string;
+  onAdd: () => void;
 }) {
   const href = `/${locale}/product/${product.slug}`;
   return (
@@ -591,7 +674,13 @@ function ChatProductCard({
         </Link>
         <PriceTag product={product} currency={currency} className="font-display text-sm font-bold text-pine" />
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <AddToCartButton productSlug={product.slug} label={addToCartLabel} addedLabel={addedLabel} className="px-3 py-1.5" />
+          <AddToCartButton
+            productSlug={product.slug}
+            label={addToCartLabel}
+            addedLabel={addedLabel}
+            className="px-3 py-1.5"
+            onAdd={onAdd}
+          />
           <Link href={href} className="font-body text-xs font-semibold text-pine underline hover:text-coral-deep">
             {viewLabel}
           </Link>

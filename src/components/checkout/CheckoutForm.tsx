@@ -13,16 +13,27 @@ import { BlobCard } from "@/components/BlobCard";
 import { AuthField, AuthSubmitButton, AuthError } from "@/components/auth/AuthCard";
 import { OrderSummaryExtras, type OrderSummaryTotals } from "@/components/checkout/OrderSummaryExtras";
 
+// A logged-in customer's details, loaded server-side by the checkout page.
+export interface CheckoutPrefill {
+  fullName: string;
+  phone: string;
+  address: string;
+  city: string;
+  hasSavedAddress: boolean;
+}
+
 export function CheckoutForm({
   locale,
   dict,
   products,
   settings,
+  prefill,
 }: {
   locale: Locale;
   dict: Dictionary;
   products: Product[];
   settings: SiteSettings;
+  prefill: CheckoutPrefill | null;
 }) {
   const router = useRouter();
   const t = dict.checkout;
@@ -36,10 +47,12 @@ export function CheckoutForm({
   const [totals, setTotals] = useState<OrderSummaryTotals | null>(null);
 
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
+  const [fullName, setFullName] = useState(prefill?.fullName ?? "");
+  const [phone, setPhone] = useState(prefill?.phone ?? "");
+  const [address, setAddress] = useState(prefill?.address ?? "");
+  const [city, setCity] = useState(prefill?.city ?? "");
+  // Ticked by default only when they already saved one (keeps it current).
+  const [saveAddress, setSaveAddress] = useState(prefill?.hasSavedAddress ?? false);
   const [paymentMethod, setPaymentMethod] = useState(paymentProviders[0].id);
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +77,8 @@ export function CheckoutForm({
         paymentMethod,
         simulateFailure,
         delivery: { fullName, phone, address, city, email: sessionState === "guest" ? email : undefined },
+        // Logged-in only: remember phone/address/city for the next checkout.
+        saveAddress: sessionState === "authed" && saveAddress,
         // Only meaningful for guest checkout — a logged-in user's cart is
         // read server-side from cart_items, never from what the client
         // sends. Still fully re-priced/re-validated server-side either way.
@@ -157,6 +172,16 @@ export function CheckoutForm({
               value={city}
               onChange={(e) => setCity(e.target.value)}
             />
+            {sessionState === "authed" && (
+              <label className="flex items-center gap-2 font-body text-sm text-ink/80">
+                <input
+                  type="checkbox"
+                  checked={saveAddress}
+                  onChange={(e) => setSaveAddress(e.target.checked)}
+                />
+                {t.saveAddress}
+              </label>
+            )}
           </BlobCard>
 
           <BlobCard className="flex flex-col gap-3 p-6">

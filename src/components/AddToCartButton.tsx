@@ -11,6 +11,7 @@ export function AddToCartButton({
   disabled,
   disabledLabel,
   className,
+  onAdd,
 }: {
   productSlug: string;
   label: string;
@@ -18,6 +19,8 @@ export function AddToCartButton({
   disabled?: boolean;
   disabledLabel?: string;
   className?: string;
+  // Called after the item is added (the chat uses it to record chat sales).
+  onAdd?: () => void;
 }) {
   const { addItem } = useCart();
   const [justAdded, setJustAdded] = useState(false);
@@ -28,6 +31,7 @@ export function AddToCartButton({
       disabled={disabled}
       onClick={() => {
         addItem(productSlug, 1);
+        onAdd?.();
         setJustAdded(true);
         window.setTimeout(() => setJustAdded(false), 1500);
       }}

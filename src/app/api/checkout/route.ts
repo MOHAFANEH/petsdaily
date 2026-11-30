@@ -7,11 +7,15 @@ import { getPaymentProvider, isPaymentProviderId, type PaymentProviderId } from 
 import { getSiteSettings } from "@/lib/site-settings";
 import { calculateDelivery } from "@/lib/delivery";
 import { lookupCoupon, type CouponIdentity } from "@/lib/coupons";
+import { recordChatSales } from "@/lib/chat/attribution";
 
 interface CheckoutBody {
   paymentMethod: string;
   simulateFailure?: boolean;
   couponCode?: string | null;
+  // Logged-in checkout only: remember phone/address/city on the customer's
+  // profile for the next checkout (ignored for guests).
+  saveAddress?: boolean;
   // Only sent (and only trusted for which slugs/quantities to look up —
   // never for price) when checking out as a guest, whose cart lives in
   // browser localStorage rather than the server-side cart_items table.
@@ -31,7 +35,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest) {
   const body = (await request.json()) as CheckoutBody;
-  const { paymentMethod, simulateFailure, couponCode, guestLines, delivery } = body;
+  const { paymentMethod, simulateFailure, couponCode, guestLines, delivery, saveAddress } = body;
 
   if (!delivery?.fullName || !delivery?.phone || !delivery?.address || !delivery?.city) {
     return NextResponse.json({ error: "Missing delivery details." }, { status: 400 });
@@ -145,6 +149,8 @@ export async function POST(request: NextRequest) {
     decrementStock(admin, cartRows, catalog),
     redeemCoupon(admin, appliedCouponCode),
     logNewOrderNotification(admin, order.id, delivery.fullName, items, total, paymentMethod, delivery),
+    recordChatSales(admin, { id: order.id, userId: user.id, items }),
+    saveAddress === true ? saveDeliveryAddress(supabase, user.id, delivery) : Promise.resolve(),
   ]);
 
   return NextResponse.json({ orderId: order.id });
@@ -325,6 +331,31 @@ async function redeemCoupon(admin: ReturnType<typeof createAdminClient>, code: s
       .or(`usage_limit.is.null,redemption_count.lt.${coupon.usage_limit ?? 0}`);
   } catch (error) {
     console.error("Failed to increment coupon redemption count", error);
+  }
+}
+
+// Runs with the customer's own session: the "Users manage their own
+// profile" RLS policy limits the write to their row. Only after the order
+// succeeded, and a failure here never affects the order.
+async function saveDeliveryAddress(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  delivery: CheckoutBody["delivery"]
+) {
+  try {
+    const { error } = await supabase.from("customer_profiles").upsert(
+      {
+        user_id: userId,
+        saved_phone: delivery.phone.trim().slice(0, 30),
+        saved_address: delivery.address.trim().slice(0, 300),
+        saved_city: delivery.city.trim().slice(0, 100),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" }
+    );
+    if (error) throw error;
+  } catch (error) {
+    console.error("Failed to save delivery address", error);
   }
 }
 

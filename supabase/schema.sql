@@ -650,3 +650,134 @@ set body_en = body_en || E'\n\n7. AI Chat Assistant\n\nOur website offers an AI 
     updated_at = now()
 where slug = 'privacy-policy'
   and body_en not like '%AI Chat Assistant%';
+
+-- ============================================================
+-- AI chat: token usage + sales attribution
+-- ============================================================
+
+-- Tokens each assistant reply used, summed over its product-search rounds
+-- (customer messages stay 0). output_tokens includes the model's hidden
+-- thinking, so these match what the API bills.
+alter table public.chat_messages add column if not exists input_tokens integer not null default 0;
+alter table public.chat_messages add column if not exists output_tokens integer not null default 0;
+alter table public.chat_messages add column if not exists cache_read_tokens integer not null default 0;
+alter table public.chat_messages add column if not exists cache_write_tokens integer not null default 0;
+
+-- One row per (order, product) where the customer had added that product
+-- to their cart from a chat product card (see chat_cart_adds) within 7 days
+-- before the order. Products the chat only mentioned, then bought from the
+-- shop, don't count. Written by /api/checkout with the service role; RLS on
+-- with no policies, so only the admin panel (service role) can read it.
+create table if not exists public.chat_sales (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders (id) on delete cascade,
+  conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
+  product_slug text not null,
+  quantity integer not null check (quantity > 0),
+  revenue numeric(10, 2) not null,
+  added_to_cart_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (order_id, product_slug)
+);
+
+-- Databases that created chat_sales before the add-to-cart rule have the
+-- old column name.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'chat_sales' and column_name = 'recommended_at'
+  ) then
+    alter table public.chat_sales rename column recommended_at to added_to_cart_at;
+  end if;
+end $$;
+
+-- Every "Add to cart" click on a chat product card, recorded by
+-- /api/chat/cart-add after checking the conversation is the customer's and
+-- that it really showed that product. Service role only (RLS, no policies).
+create table if not exists public.chat_cart_adds (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
+  product_slug text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_cart_adds_user_idx on public.chat_cart_adds (user_id, created_at desc);
+
+alter table public.chat_cart_adds enable row level security;
+
+create index if not exists chat_sales_conversation_idx on public.chat_sales (conversation_id);
+create index if not exists chat_sales_created_idx on public.chat_sales (created_at desc);
+
+alter table public.chat_sales enable row level security;
+
+-- Totals for the admin AI Chats page, computed in the database (summing
+-- rows in the app would silently cap at PostgREST's 1000-row limit).
+-- Chat sales exclude cancelled orders. security_invoker keeps the base
+-- tables' RLS in force, and anon/authenticated lose access outright: only
+-- the admin panel's service role reads these.
+create or replace view public.chat_conversation_stats
+with (security_invoker = true) as
+select
+  c.id as conversation_id,
+  coalesce(m.message_count, 0)::int as message_count,
+  coalesce(m.input_tokens, 0)::bigint as input_tokens,
+  coalesce(m.output_tokens, 0)::bigint as output_tokens,
+  coalesce(m.cache_read_tokens, 0)::bigint as cache_read_tokens,
+  coalesce(m.cache_write_tokens, 0)::bigint as cache_write_tokens,
+  coalesce(s.order_count, 0)::int as sale_order_count,
+  coalesce(s.revenue, 0)::numeric(10, 2) as sale_revenue
+from public.chat_conversations c
+left join (
+  select conversation_id,
+    count(*) as message_count,
+    sum(input_tokens) as input_tokens,
+    sum(output_tokens) as output_tokens,
+    sum(cache_read_tokens) as cache_read_tokens,
+    sum(cache_write_tokens) as cache_write_tokens
+  from public.chat_messages
+  group by conversation_id
+) m on m.conversation_id = c.id
+left join (
+  select cs.conversation_id, count(distinct cs.order_id) as order_count, sum(cs.revenue) as revenue
+  from public.chat_sales cs
+  join public.orders o on o.id = cs.order_id
+  where o.status <> 'cancelled'
+  group by cs.conversation_id
+) s on s.conversation_id = c.id;
+
+revoke all on public.chat_conversation_stats from anon, authenticated;
+
+create or replace function public.chat_usage_since(since timestamptz)
+returns table (input_tokens bigint, output_tokens bigint, cache_read_tokens bigint, cache_write_tokens bigint)
+language sql stable security invoker set search_path = public as $$
+  select coalesce(sum(input_tokens), 0)::bigint, coalesce(sum(output_tokens), 0)::bigint,
+         coalesce(sum(cache_read_tokens), 0)::bigint, coalesce(sum(cache_write_tokens), 0)::bigint
+  from public.chat_messages
+  where created_at >= since;
+$$;
+
+create or replace function public.chat_sales_since(since timestamptz)
+returns table (order_count bigint, item_count bigint, revenue numeric)
+language sql stable security invoker set search_path = public as $$
+  select count(distinct cs.order_id)::bigint, coalesce(sum(cs.quantity), 0)::bigint, coalesce(sum(cs.revenue), 0)
+  from public.chat_sales cs
+  join public.orders o on o.id = cs.order_id
+  where cs.created_at >= since and o.status <> 'cancelled';
+$$;
+
+revoke execute on function public.chat_usage_since(timestamptz) from public, anon, authenticated;
+revoke execute on function public.chat_sales_since(timestamptz) from public, anon, authenticated;
+
+-- ============================================================
+-- Saved delivery address (checkout prefill)
+-- ============================================================
+
+-- One saved address per customer, written only when they tick "Save this
+-- address" at checkout (after the order succeeds) and read back to prefill
+-- the next checkout. Covered by the existing "Users manage their own
+-- profile" policy: a customer can only read or write their own row.
+alter table public.customer_profiles add column if not exists saved_phone text;
+alter table public.customer_profiles add column if not exists saved_address text;
+alter table public.customer_profiles add column if not exists saved_city text;

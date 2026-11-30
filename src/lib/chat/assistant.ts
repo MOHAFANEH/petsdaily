@@ -8,7 +8,9 @@ import type { ChatProduct } from "@/lib/chat/shared";
 // Server-side only: the key comes from ANTHROPIC_API_KEY and never reaches
 // the browser (this module is "server-only" and is only imported by
 // /api/chat).
-export const CHAT_MODEL = "claude-opus-5-5";
+// Sonnet 5.5: replies arrive several times sooner than on Opus 5.5, at half
+// the price, which suits short shop-assistant answers.
+export const CHAT_MODEL = "claude-sonnet-5-5";
 
 // Chat replies are short and latency-sensitive, so effort stays low and
 // max_tokens is capped well under the model's maximum as a cost ceiling.
@@ -107,7 +109,30 @@ async function runTool(
 
 export type AssistantEvent =
   | { type: "text"; text: string }
+  | { type: "reset"; text: string }
   | { type: "products"; products: ChatProduct[] };
+
+// Tokens one assistant reply used, summed over its tool rounds. Filled in
+// by runAssistantTurn as each round finishes, into an object the caller
+// owns, so usage from completed rounds is still recorded if a later round
+// throws.
+export interface ChatUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+export function emptyUsage(): ChatUsage {
+  return { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+}
+
+function addUsage(total: ChatUsage, usage: Anthropic.Beta.BetaUsage): void {
+  total.inputTokens += usage.input_tokens;
+  total.outputTokens += usage.output_tokens;
+  total.cacheReadTokens += usage.cache_read_input_tokens ?? 0;
+  total.cacheWriteTokens += usage.cache_creation_input_tokens ?? 0;
+}
 
 export interface AssistantResult {
   text: string;
@@ -123,7 +148,8 @@ export async function runAssistantTurn(
   supabase: SupabaseClient,
   history: Anthropic.Beta.BetaMessageParam[],
   emit: (event: AssistantEvent) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  usage: ChatUsage
 ): Promise<AssistantResult> {
   const client = new Anthropic();
   const messages = [...history];
@@ -149,6 +175,11 @@ export async function runAssistantTurn(
       { signal }
     );
 
+    // Text streams live, but text written in a round that ends in a tool
+    // call is the model's working note before searching ("No wet food, try
+    // again in Arabic"), not the answer: it's dropped once the tool call
+    // shows up, and the client is told to rewind to the text before it.
+    const textBeforeRound = text;
     stream.on("text", (delta) => {
       text += delta;
       emit({ type: "text", text: delta });
@@ -158,6 +189,7 @@ export async function runAssistantTurn(
     try {
       message = await stream.finalMessage();
       jsonRetries = 0;
+      addUsage(usage, message.usage);
     } catch (error) {
       // Re-issue only for unparseable tool input or a dropped connection;
       // real API errors (auth, rate limit, overload) go to the caller.
@@ -165,16 +197,31 @@ export async function runAssistantTurn(
       continue;
     }
 
-    if (message.stop_reason === "refusal") return { text, productSlugs, complete: false };
+    if (message.stop_reason === "refusal") {
+      console.warn("[chat] reply refused", { category: message.stop_details?.category ?? null, round });
+      return { text, productSlugs, complete: false };
+    }
 
     const toolUses = message.content.filter(
       (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use"
     );
     if (toolUses.length === 0) {
+      if (!text) {
+        console.warn("[chat] reply ended with no text", {
+          stopReason: message.stop_reason,
+          blocks: message.content.map((block) => block.type),
+          round,
+        });
+      }
       return { text, productSlugs, complete: message.stop_reason === "end_turn" };
     }
     // A tool input cut off at max_tokens can still look valid; don't run it.
     if (message.stop_reason === "max_tokens") return { text, productSlugs, complete: false };
+
+    if (text !== textBeforeRound) {
+      text = textBeforeRound;
+      emit({ type: "reset", text });
+    }
 
     messages.push({ role: "assistant", content: message.content });
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
@@ -194,11 +241,6 @@ export async function runAssistantTurn(
       });
     }
     messages.push({ role: "user", content: results });
-    // Separate the text written before and after a tool round.
-    if (text && !text.endsWith("\n")) {
-      text += "\n\n";
-      emit({ type: "text", text: "\n\n" });
-    }
   }
 
   return { text, productSlugs, complete: false };
